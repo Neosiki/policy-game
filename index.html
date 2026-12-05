@@ -356,7 +356,7 @@ function updateMacro(S,prevRisk){
     const ret=.012-.30*(risk-prevRisk)+.03*gauss()*.8+ex*oilCh;
     S.eq[c]=clampN(S.eq[c]*(1+ret),40,220);});
 }
-function buyGold(S){const a=100;if(S.cash<a)return false;S.goldU+=a/S.macro.gold;S.cash-=a;S.log.unshift('[재무] 금 $100M 매입 (금값 $'+Math.round(S.macro.gold)+'/oz)');return true;}
+function buyGold(S,a){a=a==null?100:a;if(a<=0||S.cash<a)return false;S.goldU+=a/S.macro.gold;S.cash-=a;S.log.unshift('[재무] 금 $'+a+'M 매입 (금값 $'+Math.round(S.macro.gold)+'/oz)');return true;}
 function sellGold(S){if(S.goldU<=0)return false;const v=S.goldU*S.macro.gold;S.cash+=v;S.goldU=0;S.log.unshift('[재무] 금 전량 매각 +$'+Math.round(v)+'M');return true;}
 const goldValue=S=>S.goldU*S.macro.gold;
 const w0=P=>BASE9.reduce((a,c)=>a+(P.w[c]||0),0);
@@ -596,8 +596,8 @@ const projCost=S=>S.gen>=5||S.proj?null:300*S.gen;
 const projTime=S=>Math.max(2,5-S.rd);
 const DIRS={cost:'원가 혁신',perf:'성능 혁신',eco:'친환경'};
 function startProj(S,dir){let c=projCost(S);if(c==null)return false;if(dir==='perf')c=Math.round(c*1.3);if(c>S.cash)return false;S.cash-=c;S.proj={left:projTime(S),total:projTime(S),gen:S.gen+1,dir};S.log.unshift('[신제품] 세대 '+(S.gen+1)+' 개발 착수: '+DIRS[dir]+' ($'+c+'M, '+S.proj.total+'분기)');return true;}
-function borrow(S){if(S.debt+200>1500)return;S.debt+=200;S.cash+=200;S.log.unshift('[재무] 차입 $200M (금리 '+(S.rate*100).toFixed(1)+'%/분기)');}
-function repay(S){const a=Math.min(200,S.debt,Math.max(0,S.cash));if(a<=0)return;S.debt-=a;S.cash-=a;S.log.unshift('[재무] 상환 $'+a+'M');}
+function borrow(S,a){a=a==null?200:a;if(a<=0||S.debt+a>1500)return;S.debt+=a;S.cash+=a;S.log.unshift('[재무] 차입 $'+a+'M (금리 '+(S.rate*100).toFixed(1)+'%/분기)');}
+function repay(S,a0){const a=Math.min(a0==null?200:a0,S.debt,Math.max(0,S.cash));if(a<=0)return;S.debt-=a;S.cash-=a;S.log.unshift('[재무] 상환 $'+a+'M');}
 function adCost(S,c){return S.ad[c]>=3?null:40*(S.ad[c]+1);}
 function autoCost(S){return S.auto>=3?null:200*(S.auto+1);}
 function sellVal(S,c){return S.fac[c]>0?Math.round(FAC_COST[Math.min(3,S.fac[c]-1)]*CO[c].build*PRODUCTS[S.product].bm*.5):0;}
@@ -1023,6 +1023,9 @@ function globalPanel(r){
 const TABS=[['ceo','📋 요약',''],['sales','💲 가격',''],['ops','🏭 생산',''],['rd','🔬 R&D',''],['mkt','📣 광고',''],['fin','💰 재무','']];
 const exec=()=>'';
 function whatif(fn,undo){fn();const r=compute(S);undo();return r;}
+function prWhat(d){const sv=Object.assign({},S.pr);CODES.forEach(c=>S.pr[c]=Math.min(1.3,Math.max(.7,+(S.pr[c]+d).toFixed(2))));const r2=compute(S);Object.assign(S.pr,sv);return r2;}
+let ADJ={};
+const adjSfx=(v,b,sg)=>v===b?'':' ('+(v?sg:'')+v+'%p)';
 function pickRow(){return `<div class="chips" style="margin:0 0 10px">${CODES.map(c=>`<button class="chip" style="padding:2px 10px;font-size:12px" data-act="sel" data-k="${c}" aria-pressed="${sel===c}">${CO[c].n}</button>`).join('')}</div>`;}
 function lv(label,pp,note,btn){return `<div class="lv"><div>${label} ${pp}<div class="note" style="margin:0">${note}</div></div>${btn}</div>`;}
 const lvBtn=(act,k,cost,dis,lab,sub)=>`<button class="btn" data-act="${act}" ${k?`data-k="${k}"`:''} ${cost==null||cost>S.cash||dis?'disabled':''}>${cost==null?'최대':(lab||'+1단계')+' · '+money(cost)+(cost>S.cash?` <small style="display:block;font-weight:400">현금 부족 −${money(cost-S.cash)}</small>`:'')}${sub&&cost!=null&&cost<=S.cash?`<small style="display:block;font-weight:400">${sub}</small>`:''}</button>`;
@@ -1126,6 +1129,7 @@ function advise(r){
   const out=[];
   const O=(label,text,pro,con,cost,fn)=>({label,text,pro,con,cost,fn});
   const hold=(what)=>O('현상 유지',what,'비용 없음','변화 없음',0,()=>{});
+  const AO=(id,unit,base,max,step,mk)=>{const v=(prevSel&&ADJ[id]!=null)?ADJ[id]:base;const o=mk(v);o.adj={id,unit,base,max,step,v};return o;};
   const L=(m)=>S.log.unshift('[CEO 결정] '+m);
   // CSO
   const miss=CODES.filter(c=>S.dist[c]+S.distQ[c]===0).sort((a,b)=>r.mk[b].D-r.mk[a].D)[0];
@@ -1137,9 +1141,9 @@ function advise(r){
   const sg=(a)=>`점유율 ${dp(a.share,r.share)}, 이익 ${sM(a.profit-r.profit)}`;
   const cutWeak=(dn.share-r.share)<.001;
   out.push({who:'CSO',key:'cso',find:[`가장 큰 미공략 시장은 ${tgt?CO[tgt].n+'(수요 $'+f0(r.mk[tgt].D)+'M/분기)':'없습니다'}. 경쟁사는 지금 가격에서 평균 ${pct(r.gRiv.A+r.gRiv.B+r.gRiv.C,0)}를 차지합니다.`+(short?` 다만 공급이 모자랍니다(놓친 판매 $${f0(r.lost)}M, 평균 가동률 ${pct(r.util,0)}${r.util<.9?' · 일부 공장·시장에 몰림':''}). 수요를 더 끌어와도 소화하지 못합니다.`:'')],opts:[
-    (short||cutWeak)?O('가격 유지',short?'공급이 모자라 가격을 내려도 팔 물량이 없습니다. 증설이 먼저입니다.':'가격을 내려도 점유율이 거의 늘지 않습니다.','비용 없음','변화 없음',0,()=>{}):O('가격 인하',`전 시장 가격 −5%p. 예상: ${sg(dn)}`,dn.share>r.share+.0005?'점유율 상승':'점유율 효과는 작음',dn.profit<r.profit?'마진 감소, 경쟁사 가격전쟁 유발 가능':'경쟁사 가격전쟁 유발 가능',0,()=>{CODES.forEach(c=>S.pr[c]=Math.max(.7,+(S.pr[c]-.05).toFixed(2)));addLoy(S,-2);L('전 시장 가격 −5%p');}),
+    (short||cutWeak)?O('가격 유지',short?'공급이 모자라 가격을 내려도 팔 물량이 없습니다. 증설이 먼저입니다.':'가격을 내려도 점유율이 거의 늘지 않습니다.','비용 없음','변화 없음',0,()=>{}):AO('cso_dn','pp',5,10,1,v=>{const w=prWhat(-v/100);return O('가격 인하'+adjSfx(v,5,'−'),`전 시장 가격 −${v}%p. 예상: ${sg(w)}`,w.share>r.share+.0005?'점유율 상승':'점유율 효과는 작음',w.profit<r.profit?'마진 감소, 경쟁사 가격전쟁 유발 가능':'경쟁사 가격전쟁 유발 가능',0,()=>{CODES.forEach(c=>S.pr[c]=Math.max(.7,+(S.pr[c]-v/100).toFixed(2)));addLoy(S,-2*v/5);L('전 시장 가격 −'+v+'%p');});}),
     tgt?O(miss?'신시장 개척':'유통망 강화',`${CO[tgt].n} 유통망 +1`,short?'판매처 확보(공급이 늘어야 효과)':'다음 분기부터 점유율 상승',short?'공급 부족이 더 심해짐, 건설비':'건설비, 공급 부족 위험',distCost(S,tgt),()=>{const k=distCost(S,tgt);S.cash-=k;S.distQ[tgt]++;L(CO[tgt].n+' 유통망 +1 ('+money(k)+')');}):hold('유통망은 충분합니다.'),
-    O('가격 인상',`전 시장 가격 +5%p. 예상: ${sg(up)}`,short?(up.share>r.share+.0005?'수요를 눌러 모자란 물량을 다른 시장으로 돌림':'공급이 모자란 상태라 이익을 더 챙김'):up.profit>r.profit?'이익률 상승':'이익 변화는 작음',up.share<r.share-.0005?'점유율 하락':'경쟁사에 가격 명분을 줄 수 있음',0,()=>{CODES.forEach(c=>S.pr[c]=Math.min(1.3,+(S.pr[c]+.05).toFixed(2)));L('전 시장 가격 +5%p');})]});
+    AO('cso_up','pp',5,10,1,v=>{const w=prWhat(v/100);return O('가격 인상'+adjSfx(v,5,'+'),`전 시장 가격 +${v}%p. 예상: ${sg(w)}`,short?(w.share>r.share+.0005?'수요를 눌러 모자란 물량을 다른 시장으로 돌림':'공급이 모자란 상태라 이익을 더 챙김'):w.profit>r.profit?'이익률 상승':'이익 변화는 작음',w.share<r.share-.0005?'점유율 하락':'경쟁사에 가격 명분을 줄 수 있음',0,()=>{CODES.forEach(c=>S.pr[c]=Math.min(1.3,+(S.pr[c]+v/100).toFixed(2)));L('전 시장 가격 +'+v+'%p');});})]});
   // COO
   const best=CODES.slice().sort((a,b)=>prodCost(S,a)-prodCost(S,b)).find(f=>facCost(S,f)!=null);
   const sellable=CODES.filter(c=>S.fac[c]>1||(S.fac[c]===1&&CODES.reduce((a,x)=>a+S.fac[x],0)>1)).sort((a,b)=>prodCost(S,b)-prodCost(S,a))[0];
@@ -1163,14 +1167,14 @@ function advise(r){
     hold('마케팅을 늘리지 않고 이익률을 지킵니다.')]});
   // CFO
   out.push({who:'CFO',key:'cfo',find:[`현금 ${money(S.cash)}, 부채 ${money(S.debt)}, 분기 이자 ${money(r.int)}(금리 ${(S.rate*100).toFixed(1)}%). 이번 분기 순현금 ${money(r.profit-r.int)} 예상. 유가 $${S.macro.oil.toFixed(0)}, 금 $${f0(S.macro.gold)}, 달러지수 ${S.macro.dxy.toFixed(1)}, VIX ${S.macro.vix.toFixed(0)}.`],opts:[
-    S.debt+200<=1500?O('$200M 차입','투자 여력 확보','지금 더 투자 가능','분기 이자 약 $'+Math.round(200*S.rate)+'M',0,()=>{borrow(S);}):hold('차입 한도입니다.'),
-    S.debt>0&&S.cash>0?O('$200M 상환','이자 부담 감소','이자 절감','현금 감소',0,()=>{repay(S);}):O('현금 비축','차입 없이 비축','파산 위험 감소','성장 투자 여력 제한',0,()=>{L('현금 비축 결정');}),
-    S.goldU>0?O('금 매각',`보유 금 ${money(goldValue(S))} 현금화`,'현금 확보','이후 금값 상승 이익 포기',0,()=>{sellGold(S);}):O('금 비축 $100M',`금값 $${f0(S.macro.gold)}/oz · VIX ${S.macro.vix.toFixed(0)}`,'분쟁 격화 시 가치 방어','금값 하락 위험, 현금 감소',100,()=>{buyGold(S);})]});
+    S.debt+200<=1500?AO('cfo_borrow','pct',100,100,10,v=>{const a=Math.round(200*v/100);return O(v===100?'$200M 차입':`$${a}M 차입 (${v}%)`,'투자 여력 확보','지금 더 투자 가능','분기 이자 약 $'+Math.round(a*S.rate)+'M',0,()=>{borrow(S,a);});}):hold('차입 한도입니다.'),
+    S.debt>0&&S.cash>0?AO('cfo_repay','pct',100,100,10,v=>{const a=Math.round(200*v/100);return O(v===100?'$200M 상환':`$${a}M 상환 (${v}%)`,'이자 부담 감소','이자 절감','현금 감소',0,()=>{repay(S,a);});}):O('현금 비축','차입 없이 비축','파산 위험 감소','성장 투자 여력 제한',0,()=>{L('현금 비축 결정');}),
+    S.goldU>0?O('금 매각',`보유 금 ${money(goldValue(S))} 현금화`,'현금 확보','이후 금값 상승 이익 포기',0,()=>{sellGold(S);}):AO('cfo_gold','pct',100,100,10,v=>{const a=Math.round(100*v/100);return O(v===100?'금 비축 $100M':`금 비축 $${a}M (${v}%)`,`금값 $${f0(S.macro.gold)}/oz · VIX ${S.macro.vix.toFixed(0)}`,'분쟁 격화 시 가치 방어','금값 하락 위험, 현금 감소',a,()=>{buyGold(S,a);});})]});
   if(S.q>=8&&!S.over){const rk=['A','B','C'].slice().sort((a,b)=>r.gRiv[b]-r.gRiv[a])[0];
     const tm=CODES.filter(c=>S.dist[c]>0).sort((a,b)=>S.strength[b][rk]*r.mk[b].D-S.strength[a][rk]*r.mk[a].D)[0]||S.home;
     const wk=(f)=>{CODES.forEach(c=>{S.strength[c][rk]=Math.max(.6,S.strength[c][rk]*f);});};
     out.push({who:'CEO',key:'ops',find:[`후반전입니다. 가장 센 경쟁사는 ${RIV[rk]}(전 세계 ${pct(r.gRiv[rk],0)})이고, 가장 크게 맞붙는 시장은 ${CO[tm].n}입니다. 이제 방어만 하지 말고 직접 공격할 수 있습니다.`],opts:[
-      O('가격 전쟁 선포 ($60M)',`${CO[tm].n} 가격 −8%p, 그곳 경쟁사 세력 −12%`,'그 시장 점유율을 빠르게 빼앗음','마진 감소',60,()=>{S.pr[tm]=Math.max(.7,+(S.pr[tm]-.08).toFixed(2));['A','B','C'].forEach(k=>{S.strength[tm][k]=Math.max(.6,S.strength[tm][k]*.88);});L('가격 전쟁 선포: '+CO[tm].n);}),
+      AO('ceo_war','pp',8,10,1,v=>O('가격 전쟁 선포 ($60M)'+adjSfx(v,8,'−'),`${CO[tm].n} 가격 −${v}%p, 그곳 경쟁사 세력 −${Math.round(v*1.5)}%`,'그 시장 점유율을 빠르게 빼앗음','마진 감소',60,()=>{S.pr[tm]=Math.max(.7,+(S.pr[tm]-v/100).toFixed(2));['A','B','C'].forEach(k=>{S.strength[tm][k]=Math.max(.6,S.strength[tm][k]*(1-.015*v));});L('가격 전쟁 선포: '+CO[tm].n+(v===8?'':' (−'+v+'%p)'));})),
       O('특허 소송 ($90M)',`${RIV[rk]}를 상대로 소송. 성공 55%`,'성공하면 그 경쟁사 세력 −10%(전 시장)','실패하면 비용만 날림',90,()=>{if(RND()<.55){wk(.9);L('특허 소송 승소: '+RIV[rk]+' 세력 −10%');}else L('특허 소송 기각');}),
       distCost(S,tm)!=null?O('현지 업체 인수 ($200M)',`${CO[tm].n} 현지 업체를 사들여 유통망 즉시 +1`,'현지 신생 업체 흡수, 유통망 즉시 확보','큰 비용',200,()=>{S.dist[tm]++;S.strength[tm].D=Math.max(.6,S.strength[tm].D*.7);L(CO[tm].n+' 현지 업체 인수 (유통망 즉시 +1)');}):hold('인수할 만한 업체가 없습니다.')]});}
   out.forEach(c=>{const n={};c.opts.forEach(o=>{n[o.label]=(n[o.label]||0)+1;if(n[o.label]>1)o.label+=' ('+n[o.label]+')';});});
@@ -1266,6 +1270,14 @@ function aiOn(){return fxOn()&&!(window.matchMedia&&matchMedia('(prefers-reduced
 let aiBusy=false,aiT=null;
 function aiType(){return;const el=document.getElementById('aisay');if(!el)return;const full=el.getAttribute('data-t')||'';if(!aiOn()){el.querySelector('.tx').textContent=full;return;}
   let i=0;const tx=el.querySelector('.tx');clearInterval(aiT);aiT=setInterval(()=>{if(!document.body.contains(el)){clearInterval(aiT);return;}i+=2;tx.textContent=full.slice(0,i);if(i>=full.length){clearInterval(aiT);const c=el.querySelector('.cur');if(c)c.remove();}},28);}
+function adjTxt(a,v){return a.unit==='pp'?v+'%p':v+'%';}
+function adjNote(a,v){return a.unit==='pp'?`제안 기준 ${a.base}%p → 조정 ${v}%p (제안의 ${Math.round(v/a.base*100)}%)`:`제안 기준 100% → 조정 ${v}% (제안 규모의 ${v}%)`;}
+function adjBox(o){const a=o.adj;if(!a)return /^현상 유지|^가격 유지|^현금 비축/.test(o.label)?'':'<p class="note" style="margin:0 0 8px">이 제안은 단계형·고정 결정이라 수치를 조정할 수 없습니다.</p>';
+  return `<div class="disc" style="margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:8px"><label for="adjr"><b>수치 조정</b> <span class="muted">${a.unit==='pp'?'0~10%p':'제안 규모 0~100%'}</span></label><span class="num" id="adjv"><b>${adjTxt(a,a.v)}</b></span></div>
+   <input id="adjr" type="range" min="0" max="${a.max}" step="${a.step}" value="${a.v}" data-id="${a.id}" data-unit="${a.unit}" data-base="${a.base}" aria-label="제안 수치 조정">
+   <div class="note" id="adjn" style="margin:2px 0 0">${adjNote(a,a.v)}${a.v===0?' · 0이면 아무것도 바뀌지 않습니다':''}</div>
+   ${a.v!==a.base?'<button class="btn" data-act="adjreset" data-k="'+a.id+'" style="margin-top:6px">제안 기준값으로 되돌리기</button>':''}</div>`;}
+function adjApply(){const d=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]'),st=d?d.scrollTop:0;simCache=null;aiBusy=false;render();const d2=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]');if(d2)d2.scrollTop=st;aiLoop();const i=document.getElementById('adjr');if(i)try{i.focus({preventScroll:true});}catch(e){}}
 function simDlg(){if(!prevSel||!S)return '';const [x,y]=prevSel.split(':').map(Number),ex=RECS[x],o=ex&&ex.opts[y];if(!o)return '';
   if(aiBusy)return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg aid" style="max-width:560px;border-radius:16px 16px 0 0;max-height:92vh" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 분석</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div><div class="aiwait"><div class="aibrain" style="justify-content:center">${aiBrain(176)}</div><b role="status">AI 두뇌 분석 중…</b><div class="aiscan"><i></i></div><div class="muted" style="font-size:12px">거시 지표 · 경쟁사 · 사내 현황 · 국가 상황을 대조하고 있습니다</div></div></div></div>`;
   if(!simCache||simCache.k!==prevSel){try{simCache={k:prevSel,v:simCompute(o)};}catch(e){return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg aid" style="max-width:560px;border-radius:16px 16px 0 0" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션"><p>분석 중 문제가 생겼습니다. 닫고 다시 시도해 주세요.</p><button class="btn pri" data-act="simx" style="width:100%">닫기</button></div></div>`;}}
@@ -1277,6 +1289,7 @@ function simDlg(){if(!prevSel||!S)return '';const [x,y]=prevSel.split(':').map(N
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 시뮬레이션</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div>
    <h3 style="margin:8px 0 2px">${o.label}${o.cost?` <span class="num muted" style="font-weight:400">(${money(o.cost)})</span>`:''}</h3>
    <p style="margin:0 0 8px;font-size:13px">${o.text}</p>
+   ${adjBox(o)}
    <div class="aibrain">${aiBrain(104)}<div class="aisay" id="aisay" data-t="${aiSay(V,vd,o).replace(/"/g,'&quot;')}" aria-live="polite"><span class="who">AI 두뇌 · 분석 결과</span><span class="tx">${aiSay(V,vd,o)}</span><span class="cur"></span></div></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${kpi('점유율 (4분기 뒤)',sP(dS),Math.abs(dS)<.05?'muted':dS>0?'good':'bad')}${kpi('누적 이익 차이',(V.alt.cum-V.base.cum>=0?'+':'−')+money(Math.abs(V.alt.cum-V.base.cum)),Math.abs(V.alt.cum-V.base.cum)<5?'muted':V.alt.cum>V.base.cum?'good':'bad')}${kpi('현금 위험',RISK_T[V.alt.risk]+(V.alt.risk!==V.base.risk?' (유지 시 '+RISK_T[V.base.risk]+')':''),RISK_C[V.alt.risk])}${kpi('목표 충족 시나리오',Math.round(V.alt.goal*100)+'%'+(V.alt.goal!==V.base.goal?' (유지 '+Math.round(V.base.goal*100)+'%)':''),V.alt.goal>V.base.goal?'good':V.alt.goal<V.base.goal?'bad':'')}</div>
    <div class="disc" style="margin:6px 0"><b class="${vd.cls}">종합: ${vd.tag}</b> · ${vd.txt}</div>
@@ -1734,9 +1747,10 @@ document.addEventListener('click',e=>{
   else if(a==='tutend'){S.tut=0;render();}
   else if(a==='fxtog'){try{localStorage.setItem(FX_KEY,fxOn()?'off':'on');}catch(e){}document.documentElement.classList.toggle('fxoff',!fxOn());if(S)render();else renderSetup();}
   else if(a==='mview'){mapView=k;render();}
-  else if(a==='simopen'){if(S)S.tutSim=1;prevSel=k;simCache=null;clearInterval(aiT);aiBusy=aiOn();render();const d=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]');if(d)d.scrollTop=0;
+  else if(a==='simopen'){ADJ={};if(S)S.tutSim=1;prevSel=k;simCache=null;clearInterval(aiT);aiBusy=aiOn();render();const d=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]');if(d)d.scrollTop=0;
     aiLoop();if(aiBusy){sfx('report');const kk=k;setTimeout(()=>{aiBusy=false;if(prevSel===kk&&S){render();aiLoop();sfx('mile');}},800);}}
-  else if(a==='simx'){prevSel=null;simCache=null;aiBusy=false;clearInterval(aiT);render();}
+  else if(a==='adjreset'){Reflect.deleteProperty(ADJ,k);adjApply();}
+  else if(a==='simx'){ADJ={};prevSel=null;simCache=null;aiBusy=false;clearInterval(aiT);render();}
   else if(a==='sheetx'){sheetC=null;render();}
   else if(a==='sheetmore'){sel=k;sheetC=null;tab='sales';render();const el=document.querySelector('.tabs');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
   else if(a==='sndtog'){try{localStorage.setItem(SND_KEY,sndOn()?'off':'on');}catch(e){}if(sndOn())sfx('ach');if(S)render();else renderSetup();}
@@ -1759,7 +1773,7 @@ document.addEventListener('click',e=>{
   else if(a==='quick'){setup={product:'chip',home:'KR',set:'bal',diff:'normal',coach:true,xd:[],xf:[]};startGame();}
   else if(a==='tab'){tab=k;render();}
   else if(a==='view'){view=k;render();}
-  else if(a==='adopt'){const _V=(simCache&&simCache.k===k)?simCache.v:null;prevSel=null;simCache=null;const [x,y]=k.split(':').map(Number);const ex=RECS[x],o=ex&&ex.opts[y];S.rep=S.rep||{};if(o&&S.rep[ex.key]){if(S.rep[ex.key]===o.label)undoAdopt(ex.key);}
+  else if(a==='adopt'){const _V=(simCache&&simCache.k===k)?simCache.v:null;prevSel=null;simCache=null;{const _x=ADJ;setTimeout(()=>{if(ADJ===_x)ADJ={};},0);}const [x,y]=k.split(':').map(Number);const ex=RECS[x],o=ex&&ex.opts[y];S.rep=S.rep||{};if(o&&S.rep[ex.key]){if(S.rep[ex.key]===o.label)undoAdopt(ex.key);}
     else if(o&&(!o.cost||o.cost<=S.cash)){const pre=flatS(S,'',{}),pl=S.policies.slice();o.fn();execMorale(ex.key,o);const post=flatS(S,'',{}),d=snapDiff(pre,post);d.__pol=S.policies.filter(x=>!pl.includes(x));S.repSnap=S.repSnap||{};S.repSnap[ex.key]=d;S.rep[ex.key]=o.label;S.adoptedOnce=1;if(_V)S.fc1={who:ex.who,label:o.label,share:_V.alt.sh[0].med,profit:_V.alt.pf[0].med};S.repCards=S.repCards||{};S.repCards[ex.key]={key:ex.key,who:ex.who,find:ex.find,opts:ex.opts.map(q=>({label:q.label,cost:q.cost,text:q.text,pro:q.pro,con:q.con,fn:()=>{}}))};}
     render();}
   else if(a==='mode'){mapMode=k;render();}
@@ -1803,8 +1817,9 @@ document.addEventListener('touchend',e=>{if(storyIdx==null||_sx==null)return;con
 document.addEventListener('keydown',e=>{if(storyIdx!=null&&!S){if(e.key==='ArrowRight'&&storyIdx<STORY.length-1){storyIdx++;renderStory();}else if(e.key==='ArrowLeft'&&storyIdx>0){storyIdx--;renderStory();}else if(e.key==='Escape'){storyMark();storyIdx=null;stopIntro();renderSetup();}}
 if((e.key==='Enter'||e.key===' ')&&e.target.matches('.c[data-act]')){e.preventDefault();sel=e.target.dataset.k;sheetC=sel;render();}
   if(e.key==='Escape'&&recPrev){recPrev=null;if(S)render();}else if(e.key==='Escape'&&prevSel){prevSel=null;simCache=null;if(S)render();}else if(e.key==='Escape'&&sheetC){sheetC=null;if(S)render();}});
-document.addEventListener('input',e=>{if(e.target.id==='price')$('#pv').textContent=e.target.value+'%';if(e.target.id==='cprice')$('#cpv').textContent=e.target.value+'%';});
+document.addEventListener('input',e=>{if(e.target.id==='adjr'){const t=e.target,a={unit:t.dataset.unit,base:+t.dataset.base},v=+t.value;$('#adjv').innerHTML='<b>'+adjTxt(a,v)+'</b>';$('#adjn').textContent=adjNote(a,v);}if(e.target.id==='price')$('#pv').textContent=e.target.value+'%';if(e.target.id==='cprice')$('#cpv').textContent=e.target.value+'%';});
 document.addEventListener('change',e=>{
+  if(e.target.id==='adjr'){ADJ[e.target.dataset.id]=+e.target.value;adjApply();return;}
   if(e.target.id==='price'){setAllPrice(S,e.target.value/100);render();$('#price').focus();}
   else if(e.target.id==='cprice'){S.pr[sel]=e.target.value/100;render();$('#cprice').focus();}
   else if(e.target.id==='datafile'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();
