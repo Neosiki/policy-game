@@ -133,6 +133,7 @@ table.t tr[data-act]{cursor:pointer}table.t tr[aria-selected=true]{background:va
 .optcard:hover:not(:disabled),.optcard:focus-visible:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .optcard:hover:not(:disabled) .muted,.optcard:focus-visible:not(:disabled) .muted{color:var(--on-accent);opacity:.85}
 .optcard:active:not(:disabled){filter:brightness(.92)}
+.optcard[data-chosen]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.optcard[data-chosen] *{color:var(--on-accent)!important}.optcard[data-chosen] .muted{opacity:.85}.optcard:disabled:not([data-chosen]){opacity:.55}
 .intro{position:relative;min-height:min(86vh,760px);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#0e2f36 0%,#071a1f 55%,#040e11 100%);color:#eaf6f5;isolation:isolate}
 .intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .intro .scrim{position:absolute;inset:0;background:linear-gradient(0deg,rgba(4,14,17,.92) 0%,rgba(4,14,17,.55) 38%,rgba(4,14,17,0) 65%);pointer-events:none}
@@ -929,9 +930,18 @@ function advise(r){
     S.goldU>0?O('금 매각',`보유 금 ${money(goldValue(S))} 현금화`,'현금 확보','이후 금값 상승 이익 포기',0,()=>{sellGold(S);}):O('금 비축 $100M',`금값 $${f0(S.macro.gold)}/oz · VIX ${S.macro.vix.toFixed(0)}`,'분쟁 격화 시 가치 방어','금값 하락 위험, 현금 감소',100,()=>{buyGold(S);})]});
   return out;
 }
+const SNAP_SKIP=new Set(['log','news','report','pendingEvent','rep','repSnap','repCards','history','last','turnLogLen']);
+function flatS(o,pre,out){for(const k in o){if(!pre&&SNAP_SKIP.has(k))continue;const v=o[k],kk=pre+'/'+k;if(v&&typeof v==='object')flatS(v,kk,out);else out[kk]=v;}return out;}
+function snapDiff(a,b){const d={};for(const k in b)if(a[k]!==b[k])d[k]=[a[k],b[k]];for(const k in a)if(!(k in b))d[k]=[a[k],undefined];return d;}
+function setPath(path,val){const ks=path.split('/').slice(1);let o=S;for(let i=0;i<ks.length-1;i++){if(o[ks[i]]==null||typeof o[ks[i]]!=='object')return;o=o[ks[i]];}const last=ks[ks.length-1];if(val===undefined)Reflect.deleteProperty(o,last);else o[last]=val;}
+function getPath(path){return path.split('/').slice(1).reduce((o,k)=>o==null?undefined:o[k],S);}
+function undoAdopt(key){const sn=S.repSnap&&S.repSnap[key];if(!sn)return;
+  for(const [p,[a,b]] of Object.entries(sn)){if(p==='__pol')continue;const cur=getPath(p);if(typeof a==='number'&&typeof b==='number'&&typeof cur==='number')setPath(p,+(cur-(b-a)).toFixed(6));else setPath(p,a);}
+  S.policies=S.policies.filter(x=>!(sn.__pol||[]).includes(x));
+  Reflect.deleteProperty(S.rep,key);Reflect.deleteProperty(S.repSnap,key);if(S.repCards)Reflect.deleteProperty(S.repCards,key);S.log.unshift('[취소] 임원 안 선택을 취소했습니다');}
 function reportView(r){
-  const A=advise(r);RECS=A;
-  const done=S.rep||(S.rep={});
+  const done=S.rep||(S.rep={});S.repCards=S.repCards||{};
+  const A=advise(r).map(a=>{if(done[a.key]&&!a.opts.some(o=>o.label===done[a.key])&&S.repCards[a.key])return S.repCards[a.key];return a;});RECS=A;
   const dn=whatif(()=>CODES.forEach(c=>S.pr[c]=Math.max(.7,S.pr[c]-.05)),()=>CODES.forEach(c=>S.pr[c]=Math.min(1.3,S.pr[c]+.05)));
   const disc=[['CSO',`가격을 내려 점유율을 ${dp(dn.share,r.share)} 올리자는 입장입니다.`],
     ['CFO',r.margin<GOAL_MARGIN?`이익률이 목표보다 낮아 비용 지출에 신중해야 한다는 입장입니다.`:`이익률이 목표를 넘어 투자 여력이 있다는 입장입니다.`]];
@@ -940,9 +950,9 @@ function reportView(r){
   return `<p class="note" style="margin:0 0 10px">임원은 조사 결과와 선택지만 올립니다. 각 임원의 안 중 하나를 고르거나 보류하는 것은 CEO(당신)의 결정입니다. 임원마다 분기에 한 번 고를 수 있습니다.</p>
    <h2>임원 토의</h2><ul style="margin:6px 0 12px;padding-left:18px">${disc.map(([w,t])=>`<li><b>${w}</b> ${t}</li>`).join('')}</ul>
    ${A.map((a,i)=>`<div class="exec"><b>${a.who}</b> <span class="muted">조사</span> ${a.find.join(' ')}
-     <div style="display:grid;gap:6px;margin-top:8px">${a.opts.map((o,j)=>`<button class="optcard" data-act="adopt" data-k="${i}:${j}" ${done[a.key]||(o.cost>0&&o.cost>S.cash)?'disabled':''}>
-       <b>${'ABC'[j]}. ${o.label}</b>${o.cost?` <span class="num">(${money(o.cost)})</span>`:''}<br><span>${o.text}</span><br><small class="muted">장점 ${o.pro} · 단점 ${o.con}</small></button>`).join('')}</div>
-     ${done[a.key]?`<div class="note good" style="margin-top:6px">채택: ${done[a.key]}</div>`:''}</div>`).join('')}`;
+     <div style="display:grid;gap:6px;margin-top:8px">${a.opts.map((o,j)=>`<button class="optcard" data-act="adopt" data-k="${i}:${j}" ${(done[a.key]&&done[a.key]!==o.label)||(!done[a.key]&&o.cost>0&&o.cost>S.cash)?'disabled':''} ${done[a.key]===o.label?'data-chosen="1" aria-pressed="true"':''}>
+       <b>${done[a.key]===o.label?'✔ ':''}${'ABC'[j]}. ${o.label}</b>${o.cost?` <span class="num">(${money(o.cost)})</span>`:''}<br><span>${o.text}</span><br><small class="muted">장점 ${o.pro} · 단점 ${o.con}</small></button>`).join('')}</div>
+     ${done[a.key]?`<div class="note good" style="margin-top:6px">채택: ${done[a.key]} · 잘못 눌렀다면 선택한 카드를 한 번 더 눌러 취소하세요</div>`:''}</div>`).join('')}`;
 }
 function preview(r){
   const p=S.history[S.history.length-1];
@@ -1245,7 +1255,9 @@ document.addEventListener('click',e=>{
   else if(a==='quick'){setup={product:'chip',home:'KR',set:'bal',diff:'normal',coach:true,xd:[],xf:[]};startGame();}
   else if(a==='tab'){tab=k;render();}
   else if(a==='view'){view=k;render();}
-  else if(a==='adopt'){const [x,y]=k.split(':').map(Number);const ex=RECS[x],o=ex&&ex.opts[y];S.rep=S.rep||{};if(o&&!S.rep[ex.key]&&(!o.cost||o.cost<=S.cash)){o.fn();S.rep[ex.key]=o.label;}render();}
+  else if(a==='adopt'){const [x,y]=k.split(':').map(Number);const ex=RECS[x],o=ex&&ex.opts[y];S.rep=S.rep||{};if(o&&S.rep[ex.key]){if(S.rep[ex.key]===o.label)undoAdopt(ex.key);}
+    else if(o&&(!o.cost||o.cost<=S.cash)){const pre=flatS(S,'',{}),pl=S.policies.slice();o.fn();const post=flatS(S,'',{}),d=snapDiff(pre,post);d.__pol=S.policies.filter(x=>!pl.includes(x));S.repSnap=S.repSnap||{};S.repSnap[ex.key]=d;S.rep[ex.key]=o.label;S.repCards=S.repCards||{};S.repCards[ex.key]={key:ex.key,who:ex.who,find:ex.find,opts:ex.opts.map(q=>({label:q.label,cost:q.cost,text:q.text,pro:q.pro,con:q.con,fn:()=>{}}))};}
+    render();}
   else if(a==='mode'){mapMode=k;render();}
   else if(a==='reco'){recommend();render();}
   else if(a==='hidecoach'){coach=false;render();}
