@@ -761,7 +761,7 @@ function renderSetup(){
     ${histPanel()}
     <details><summary>업적 ${achCount()}/${ACH.length}</summary><ul style="list-style:none;padding-left:4px">${achList()}</ul></details>
     <details><summary>승리 조건과 규칙</summary><ul>
-      <li>승리: 20분기 안에 글로벌 점유율 ${pct(GOAL_SHARE,0)} 이상이면서 영업이익률 ${pct(GOAL_MARGIN,0)} 이상을 ${MSTREAK}분기 연속 달성(한 번 달성하면 완료, 끝날 때 목표 이상이면 됩니다). 현금이 −$400M 아래로 내려가면 파산합니다.</li>
+      <li>승리: 20분기 안에 글로벌 점유율 ${pct(GOAL_SHARE,1)} 이상이면서 영업이익률 ${pct(GOAL_MARGIN,0)} 이상을 ${MSTREAK}분기 연속 달성(한 번 달성하면 완료, 끝날 때 목표 이상이면 됩니다). 현금이 −$400M 아래로 내려가면 파산합니다.</li>
       <li>점유율은 유통망, 가격, 브랜드, 제품 세대, 경쟁사 세력으로 정해지고, 팔린 물량은 도착 원가(생산비+운송비+관세)가 가장 싼 공장에서 공급됩니다.</li>
       <li>공장과 유통망은 한 분기 뒤 완공됩니다. 관세, 환율, 물류, 파업 같은 사건이 터지면 대응을 고릅니다.</li></ul></details>
     <details><summary>사용할 공개 데이터 (정식 버전)</summary><ul>
@@ -905,7 +905,7 @@ function lineChart(h,n){const NQ=n||MAX_Q;
   return `<svg viewBox="0 0 ${W} ${H}" class="map" role="img" aria-label="분기별 글로벌 점유율 추이">
    ${ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-width=".6"/><text x="${L-5}" y="${Y(t)+4}" text-anchor="end" fill="var(--muted)" style="fill:var(--muted)">${Math.round(t*100)}%</text>`).join('')}
    <line x1="${L}" x2="${W-R}" y1="${Y(GOAL_SHARE)}" y2="${Y(GOAL_SHARE)}" stroke="var(--ink)" stroke-dasharray="4 3" stroke-width="1"/>
-   <text x="${W-R}" y="${Y(GOAL_SHARE)-4}" text-anchor="end" style="fill:var(--ink)">목표 ${pct(GOAL_SHARE,0)}</text>
+   <text x="${W-R}" y="${Y(GOAL_SHARE)-4}" text-anchor="end" style="fill:var(--ink)">목표 ${pct(GOAL_SHARE,1)}</text>
    ${[0,.2,.4,.6,.8,1].map(f=>Math.round(f*(NQ-1))).filter((v,i,a)=>a.indexOf(v)===i).map(i=>`<text x="${X(i)}" y="${H-6}" text-anchor="${i===NQ-1?'end':'middle'}" style="fill:var(--muted)">${i+1}분기</text>`).join('')}
    ${h.length>1?`<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>`:''}
    ${last?`<circle cx="${X(h.length-1)}" cy="${Y(last.share)}" r="4" fill="var(--accent)"/>`:''}
@@ -1035,7 +1035,7 @@ function tabBody(r){
     let msg=`목표까지 점유율 ${pct(gap)}p, 이익률은 ${r.margin>=GOAL_MARGIN?'목표를 넘었습니다('+(S.mile&&S.mile.m?'달성 완료':'연속 '+(S.mstreak||0)+'/'+MSTREAK+'분기')+')':'목표보다 '+pct(GOAL_MARGIN-r.margin,0)+'p 부족합니다'}.`;
     if(S.cash<150)msg+=' 현금이 얼마 남지 않았습니다. 투자를 줄이거나 차입을 검토하세요.';
     return `<p class="note" style="margin:0 0 10px">${msg}</p>`+`
-     <div style="display:flex;justify-content:space-between"><span>글로벌 점유율</span><span class="num">${pct(r.share)} / ${pct(GOAL_SHARE,0)}</span></div><div class="bar"><i style="width:${Math.min(100,r.share/GOAL_SHARE*100)}%"></i></div>
+     <div style="display:flex;justify-content:space-between"><span>글로벌 점유율</span><span class="num">${pct(r.share)} / ${pct(GOAL_SHARE,1)}</span></div><div class="bar"><i style="width:${Math.min(100,r.share/GOAL_SHARE*100)}%"></i></div>
      <div style="display:flex;justify-content:space-between;margin-top:10px"><span>영업이익률</span><span class="num">${pct(r.margin,0)} / ${pct(GOAL_MARGIN,0)}</span></div><div class="bar"><i style="width:${Math.max(0,Math.min(100,r.margin/GOAL_MARGIN*100))}%;background:var(--good)"></i></div>
      <h2 style="margin-top:14px">이번 분기에 내린 결정</h2>
      <ul class="log" style="max-height:130px">${dec.map(x=>`<li>${x}</li>`).join('')||'<li>아직 결정이 없습니다. 아래 탭에서 직접 결정하거나 임원 보고의 안 중 하나를 고르세요.</li>'}</ul>`;
@@ -1228,7 +1228,7 @@ function ctxLines(o,r){const L=[],h=S.history,lastH=h[h.length-1],pm=lastH&&last
   L.push(['⚔️','국가별 경쟁 현황',`1위 ${RIV[topRiv]} ${pct(r.gRiv[topRiv],0)}, 평균 경쟁 강도 ${avgR.toFixed(2)}(1.00=시작), 경쟁사 세대 평균 ${(Object.values(S.rivGen).reduce((x,y)=>x+y,0)/4).toFixed(1)} vs 우리 ${S.gen}`]);
   // 추이
   const sh=h.slice(-3).map(x=>x.share).concat([r.share]);const tr=sh.length>1?(sh[sh.length-1]-sh[0])*100:0;
-  L.push(['📈','글로벌 점유율 추이',`${sh.map(x=>pct(x,1)).join(' → ')} (${tr>=.1?'상승세':tr<=-.1?'하락세':'정체'}), 목표 ${pct(GOAL_SHARE,0)}까지 ${pct(Math.max(0,GOAL_SHARE-r.share),1)}p`]);
+  L.push(['📈','글로벌 점유율 추이',`${sh.map(x=>pct(x,1)).join(' → ')} (${tr>=.1?'상승세':tr<=-.1?'하락세':'정체'}), 목표 ${pct(GOAL_SHARE,1)}까지 ${pct(Math.max(0,GOAL_SHARE-r.share),1)}p`]);
   // 내부
   const intr=r.int;
   L.push(['🏭','기업 내부 상황',`현금 ${money(S.cash)}, 부채 ${money(S.debt)}(분기 이자 ${money(intr)}), 가동률 ${pct(r.util,0)}, 고정비 ${pct(r.rev>0?r.up/r.rev:0,0)}, R&D ${S.rd}단계${S.proj?' · 신제품 개발 중':''} → ${S.cash<250?'현금 여력 부족':r.util<.6?'유휴 설비 많음':r.lost>5?'공급 부족':'여력 양호'}`]);
@@ -1439,7 +1439,7 @@ function render(){
   const allS=[['우리',r.share,'var(--accent)'],...Object.entries(RIV).map(([k,n])=>[n,r.gRiv[k],RC[k]])];
   app.innerHTML=`
   <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span><span class="aisub">AI 두뇌 게임</span> <span class="muted" style="font-weight:400">· ${P.n} · 본사 ${CO[S.home].n}</span></h1>
-   <div class="sub">글로벌 상품 패권 · ${S.diffName?'난이도 '+S.diffName+' · ':''}${DATA.real?DATA.msg+' 수요 비중 + 근사치 샘플':'샘플 근사치 데이터'} · 목표: 점유율 ${pct(GOAL_SHARE,0)}, 영업이익률 ${pct(GOAL_MARGIN,0)} 이상</div></div>
+   <div class="sub">글로벌 상품 패권 · ${S.diffName?'난이도 '+S.diffName+' · ':''}${DATA.real?DATA.msg+' 수요 비중 + 근사치 샘플':'샘플 근사치 데이터'} · 목표: 점유율 ${pct(GOAL_SHARE,1)}, 영업이익률 ${pct(GOAL_MARGIN,0)} 이상</div></div>
    ${xpBar()}${fxBtn()}${sndBtn()}<button class="btn" data-act="new">새 게임</button></div>
   ${tutBox()}${goalRing(r)}${guideBox(r)||coachBox(r)}${tipBox(r)}${goalBar(r)}
   <div class="legend macrorow" style="margin:-6px 0 10px;gap:16px;font-family:var(--mono)"><span>유가 <b>$${S.macro.oil.toFixed(0)}</b></span><span>금 <b>$${f0(S.macro.gold)}</b></span><span>달러지수 <b>${S.macro.dxy.toFixed(1)}</b></span><span>VIX <b>${S.macro.vix.toFixed(0)}</b></span><span style="color:var(--bad)">교전 중 ${S.conf.filter(c=>c.lvl>=2).length}곳</span></div>
@@ -1592,7 +1592,7 @@ function tutSteps(){const has=(a,b,c)=>(S[a][c]||0)+(S[b][c]||0)>0;
    ['5분기: 임원 보고 활용',[[!!S.tutSim,'[임원 보고]에서 제안을 눌러 AI 시뮬레이션을 열어 보세요'],[!!S.adoptedOnce,'제안 하나를 채택해 보세요 (한 번 더 누르면 취소)']]],
    ['6분기: 목표 점검',[[S.history.length>=2,'목표 바의 "현재 속도라면 N분기"로 앞으로를 점검하세요'],[S.brand>0||S.rd>0,'브랜드나 R&D에 투자해 장기 경쟁력을 키우세요']]]];}
 function tutBox(){if(!S||!S.tut)return '';const st=tutSteps();
-  if(S.q>=6)return `<div class="panel" style="border-left:4px solid var(--good)"><h2>튜토리얼 완료</h2><p style="margin:0 0 8px">이제 자유롭게 목표(점유율 ${pct(GOAL_SHARE,0)}, 이익률 ${pct(GOAL_MARGIN,0)})를 향해 가세요. 앞으로도 조건을 달성할 때마다 짧은 팁이 뜹니다.</p><button class="btn pri" data-act="tutend">안내 닫기</button></div>`;
+  if(S.q>=6)return `<div class="panel" style="border-left:4px solid var(--good)"><h2>튜토리얼 완료</h2><p style="margin:0 0 8px">이제 자유롭게 목표(점유율 ${pct(GOAL_SHARE,1)}, 이익률 ${pct(GOAL_MARGIN,0)})를 향해 가세요. 앞으로도 조건을 달성할 때마다 짧은 팁이 뜹니다.</p><button class="btn pri" data-act="tutend">안내 닫기</button></div>`;
   const [t,items]=st[S.q];return `<div class="panel" style="border-left:4px solid var(--accent)"><h2>튜토리얼 · ${t}</h2><ul style="margin:6px 0 0;padding-left:0;list-style:none">${items.map(([ok,tx])=>`<li style="margin:4px 0">${ok?'✅':'⬜'} ${tx}</li>`).join('')}</ul></div>`;}
 function wrapText(ctx,text,x,y,w,lh){const words=text.split(' ');let line='';for(const wd of words){const t=line?line+' '+wd:wd;if(ctx.measureText(t).width>w&&line){ctx.fillText(line,x,y);line=wd;y+=lh;}else line=t;}if(line){ctx.fillText(line,x,y);y+=lh;}return y;}
 function drawCard(){const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
@@ -1605,7 +1605,7 @@ function drawCard(){const W=1080,H=1350,cv=document.createElement('canvas');cv.w
   x.font='400 34px '+F;x.fillStyle='rgba(255,255,255,.75)';x.fillText(PRODUCTS[S.product].n+' · 본사 '+CO[S.home].n+' · '+(MISSIONS[S.mission||'std'].n)+(S.daily?' · 일일 '+S.daily:''),70,190);
   x.fillStyle='#fff';x.font='800 420px '+F;x.textAlign='center';x.fillText(g,W/2,640);x.textAlign='left';
   x.font='700 64px '+F;x.textAlign='center';x.fillText(win?'시장 패권 달성':'게임 종료',W/2,740);x.textAlign='left';
-  const rows=[['글로벌 점유율',pct(l.share)+' (목표 '+pct(GOAL_SHARE,0)+')'],['영업이익률',pct(l.margin,0)],['누적 이익',money(S.cum)],['걸린 기간',S.q+'분기 · '+(S.diffName||'')]];
+  const rows=[['글로벌 점유율',pct(l.share)+' (목표 '+pct(GOAL_SHARE,1)+')'],['영업이익률',pct(l.margin,0)],['누적 이익',money(S.cum)],['걸린 기간',S.q+'분기 · '+(S.diffName||'')]];
   rows.forEach((r,i)=>{const y=830+i*78;x.font='400 38px '+F;x.fillStyle='rgba(255,255,255,.7)';x.fillText(r[0],90,y);x.font='700 44px '+F;x.fillStyle='#fff';x.textAlign='right';x.fillText(r[1],W-90,y);x.textAlign='left';});
   const A=readAch(),n=ACH.filter(a=>A[a[0]]).length;x.font='400 36px '+F;x.fillStyle='rgba(255,255,255,.85)';x.fillText('🏅 업적 '+n+'/'+ACH.length,90,1195);
   const nw=(S.achDone||[]).map(id=>ACH.find(a=>a[0]===id)[1]);if(nw.length){x.font='400 30px '+F;wrapText(x,'새 업적: '+nw.join(', '),90,1245,W-180,40);}
@@ -1637,7 +1637,7 @@ function goalRing(r0){const L0=S.history[S.history.length-1],r=Object.assign({},
    <circle cx="50" cy="50" r="${R1}" fill="none" stroke="var(--line,#ddd)" stroke-width="9"/><circle class="gc" cx="50" cy="50" r="${R1}" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(a*C1).toFixed(1)} ${C1.toFixed(1)}" transform="rotate(-90 50 50)"/>
    <circle cx="50" cy="50" r="${R2}" fill="none" stroke="var(--line,#ddd)" stroke-width="9"/><circle class="gc" cx="50" cy="50" r="${R2}" fill="none" stroke="var(--good)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(b*C2).toFixed(1)} ${C2.toFixed(1)}" transform="rotate(-90 50 50)"/>
    <text x="50" y="55" text-anchor="middle" style="font:700 15px system-ui;fill:var(--ink)">${okS&&okM?'🏆':Math.round((a+b)/2*100)+'%'}</text></svg>
-   <div style="font-size:13px"><b>이사회 목표</b><br><span style="color:var(--accent)">●</span> 점유율 ${pct(r.share)} / ${pct(GOAL_SHARE,0)} ${okS?'✅':''}<br><span style="color:var(--good)">●</span> 이익률 ${pct(r.margin,0)} / ${pct(GOAL_MARGIN,0)} · ${mTxt(r)} ${okM?'✅':''}</div></div>`;}
+   <div style="font-size:13px"><b>이사회 목표</b><br><span style="color:var(--accent)">●</span> 점유율 ${pct(r.share)} / ${pct(GOAL_SHARE,1)} ${okS?'✅':''}<br><span style="color:var(--good)">●</span> 이익률 ${pct(r.margin,0)} / ${pct(GOAL_MARGIN,0)} · ${mTxt(r)} ${okM?'✅':''}</div></div>`;}
 function afterTurnFx(r){sfx('report');gainXp(10);if(S.built){glowSet=S.built.d.slice();const bs=(S.news||[]).filter(n=>n.indexOf('🏭')===0||n.indexOf('🌐')===0);bs.slice(0,3).forEach(n=>toast(n));if(bs.length)sfx('mile');if(glowSet.length)render();}const ms=(S.news||[]).filter(n=>n.indexOf('🏅')===0);
   if(ms.length){gainXp(25*ms.length);ms.forEach(m=>toast(m));milePop(ms[ms.length-1]);confetti();sfx('mile');}
   checkAch().forEach(a=>{toast('🏅 업적: '+a[1]);gainXp(50);sfx('ach');});
