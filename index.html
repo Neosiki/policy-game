@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="정책 게임">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{margin:0}body{font:14px/1.5 system-ui,sans-serif}[hidden]{display:none!important}img{max-width:100%}</style>
-<title>정책 게임</title>
+<title>정책 게임 · AI 두뇌 게임</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap">
 <style>
@@ -133,6 +133,31 @@ table.t tr[data-act]{cursor:pointer}table.t tr[aria-selected=true]{background:va
 .optcard:hover:not(:disabled),.optcard:focus-visible:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .optcard:hover:not(:disabled) .muted,.optcard:focus-visible:not(:disabled) .muted{color:var(--on-accent);opacity:.85}
 .optcard:active:not(:disabled){filter:brightness(.92)}
+.aisub{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.04em;color:#7fe9e2;background:#06242a;border:1px solid #1fa7a1;vertical-align:middle;white-space:nowrap}
+.aisub-big{display:block;margin:8px auto 0;width:max-content;font-size:13px;padding:3px 14px;box-shadow:0 0 12px rgba(60,196,189,.45)}
+.dlg.aid{--surface:#07161c;--bg:#0b2229;--ink:#dff7f5;--muted:#8fb8ba;--line:#1e5359;--accent:#3cd2cb;--accent-soft:#0e3a3e;--on-accent:#04201f;--good:#6fe09a;--bad:#ff8b7c;--warn:#ffb15c;color:var(--ink);color-scheme:dark;position:relative;overflow:auto;background:radial-gradient(120% 60% at 90% 0%,rgba(60,210,203,.16),transparent 60%),radial-gradient(90% 50% at 0% 12%,rgba(255,160,40,.12),transparent 60%),var(--surface);border:1px solid #1fa7a1;box-shadow:0 0 0 1px rgba(255,170,60,.25),0 -6px 28px rgba(60,210,203,.28)}
+.dlg.aid .btn:not(.pri){background:#0b2229;color:var(--ink);border-color:var(--line)}
+.dlg.aid .tag{background:#0e3a3e;color:#8ff2ea;border:1px solid #1fa7a1}
+.dlg.aid .disc{background:rgba(60,210,203,.08);border-color:var(--line)}
+.aibrain{display:flex;align-items:center;gap:10px;margin:8px 0}
+.aibrain svg{flex:none;width:64px;height:64px;overflow:visible}
+.aibrain .ln{stroke:#3cd2cb;stroke-opacity:.55;stroke-width:1}
+.aibrain .nd{fill:#7fe9e2}.aibrain .ring{fill:none;stroke:#ffa63c;stroke-width:1.4;stroke-dasharray:5 4;transform-origin:32px 32px}
+.aibrain .nd{animation:aip 2s ease-in-out infinite}.aibrain .nd:nth-child(2n){animation-delay:.5s}.aibrain .nd:nth-child(3n){animation-delay:1s}
+.aibrain .ring{animation:aispin 9s linear infinite}
+@keyframes aip{0%,100%{opacity:.35}50%{opacity:1}}@keyframes aispin{to{transform:rotate(360deg)}}
+.aisay{font-size:14px;line-height:1.55;color:#dff7f5;border-left:2px solid #ffa63c;padding:4px 0 4px 10px;min-height:2.4em}
+.aisay .who{display:block;font-size:11px;letter-spacing:.12em;color:#ffa63c;margin-bottom:2px}
+.aisay .cur{display:inline-block;width:7px;height:1em;background:#3cd2cb;vertical-align:-2px;margin-left:2px;animation:aib 1s steps(2) infinite}
+@keyframes aib{50%{opacity:0}}
+.aiscan{position:relative;height:6px;border-radius:3px;background:#0e3a3e;overflow:hidden;margin:10px 0}
+.aiscan i{position:absolute;inset:0 auto 0 -40%;width:40%;background:linear-gradient(90deg,transparent,#3cd2cb,#ffa63c,transparent);animation:aisc 1s linear infinite}
+@keyframes aisc{to{left:100%}}
+.aiwait{text-align:center;padding:18px 0 8px}.aiwait b{color:#7fe9e2;letter-spacing:.08em}
+.dlg.aid::after{content:"";pointer-events:none;position:sticky;display:block;bottom:0;height:0}
+.fxoff .aibrain .nd,.fxoff .aibrain .ring,.fxoff .aiscan i,.fxoff .aisay .cur{animation:none}
+@media (prefers-reduced-motion:reduce){.aibrain .nd,.aibrain .ring,.aiscan i,.aisay .cur{animation:none}}
+
 .optcard[data-chosen]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}.optcard[data-chosen] *{color:var(--on-accent)!important}.optcard[data-chosen] .muted{opacity:.85}.optcard:disabled:not([data-chosen]){opacity:.55}
 .intro{position:relative;min-height:min(86vh,760px);border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 50% 30%,#0e2f36 0%,#071a1f 55%,#040e11 100%);color:#eaf6f5;isolation:isolate}
 .intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -534,7 +559,7 @@ function renderSetup(){
   document.documentElement.classList.toggle('fxoff',!fxOn());
   setMission(setup.mission||'std');setCountrySet(setup.set||'bal');
   app.innerHTML=`
-  <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span></h1><div class="sub">${xpBar()}${fxBtn()}${sndBtn()}<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="intro">인트로 다시 보기</button>${resumeLabel()?`<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}당신은 CEO입니다. 경영진(영업, 생산, R&D, 마케팅, 재무)이 올리는 조사와 제언을 듣고, 모든 결정은 당신이 내려 20분기 안에 세계 점유율 ${pct(GOAL_SHARE,0)}를 차지하세요.</div></div></div>
+  <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span><span class="aisub">AI 두뇌 게임</span></h1><div class="sub">${xpBar()}${fxBtn()}${sndBtn()}<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="intro">인트로 다시 보기</button>${resumeLabel()?`<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}당신은 CEO입니다. 경영진(영업, 생산, R&D, 마케팅, 재무)이 올리는 조사와 제언을 듣고, 모든 결정은 당신이 내려 20분기 안에 세계 점유율 ${pct(GOAL_SHARE,0)}를 차지하세요.</div></div></div>
   <div class="hero">
    <div class="panel"><h2>선택한 시작 설정</h2>
     ${(()=>{const P=PRODUCTS[setup.product],o=CO[setup.home],d=DIFF[setup.diff||'normal'];
@@ -623,7 +648,7 @@ function resumeGame(){const s=readSave();if(!s||!s.S)return false;
 function renderIntro(){
   app.innerHTML=`<div class="intro" id="intro"><canvas id="ic" aria-hidden="true"></canvas><div class="scrim"></div>
    <div class="ihero" id="ihero"><div class="ieyebrow">시나리오 · 글로벌 상품 패권</div>
-    <h1 class="ititle">정책 <em>게임</em></h1><div class="isub">政策遊戲<span>POLICY GAME</span></div>
+    <h1 class="ititle">정책 <em>게임</em></h1><div class="isub">政策遊戲<span>POLICY GAME</span></div><div class="aisub aisub-big">AI 두뇌 게임</div>
     <p class="ilead">하나의 상품을 골라 세계 시장을 장악하세요. 관세, 환율, 경쟁사의 신제품 속에서 CEO의 결정이 점유율과 수익성을 가릅니다.</p>
     <div class="irow"><button class="ibtn pri" data-act="istart">게임 시작</button><button class="ibtn" data-act="film">▶ 인트로 영상</button>${resumeLabel()?`<button class="ibtn" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}${window.__ip?'<button class="ibtn" data-act="install">앱으로 설치</button>':''}</div>${window.__PWA&&!window.__ip?'<p class="ilead" style="font-size:12px;margin:12px 0 0">앱처럼 쓰려면 브라우저 메뉴의 "홈 화면에 추가"(iOS는 공유 → 홈 화면에 추가)를 누르세요.</p>':''}
     <div class="ifacts"><span><b>${CODES.length}개국</b>시장</span><span><b>4개</b>글로벌 상품</span><span><b>20분기</b>제한 시간</span><span><b>${pct(GOAL_SHARE,0)}</b>목표 점유율</span></div></div>
@@ -995,15 +1020,29 @@ function simVerdict(S0){const b=S0.base,a=S0.alt,dS=(a.sh[SIM_N-1].med-b.sh[SIM_
   const parts=[`점유율 ${dS>=0?'+':'−'}${Math.abs(dS).toFixed(1)}%p`,`4분기 누적 이익 ${dP>=0?'+':'−'}${money(Math.abs(dP))}`,`현금 위험 ${RISK_T[b.risk]} → ${RISK_T[a.risk]}`];
   const same=Math.abs(dS)<.05&&Math.abs(dP)<5&&a.risk===b.risk;
   return {txt:same?'현 상태 유지와 거의 차이가 없습니다.':parts.join(', ')+'.',tag:same?'중립':score>1?'유리':score<-1?'불리':'장단점 혼재',cls:same?'muted':score>1?'good':score<-1?'bad':''};}
+function aiBrain(){const N=[[32,8],[12,20],[52,18],[22,38],[44,40],[32,56],[8,46],[56,48]],E=[[0,1],[0,2],[1,3],[2,4],[3,4],[3,5],[4,5],[1,6],[2,7],[6,3],[7,4],[0,3],[0,4]];
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring" cx="32" cy="32" r="29"/>${E.map(([a,b])=>`<line class="ln" x1="${N[a][0]}" y1="${N[a][1]}" x2="${N[b][0]}" y2="${N[b][1]}"/>`).join('')}${N.map(([x,y])=>`<circle class="nd" cx="${x}" cy="${y}" r="2.6"/>`).join('')}</svg>`;}
+function aiSay(V,vd,o){const dS=(V.alt.sh[SIM_N-1].med-V.base.sh[SIM_N-1].med)*100,dP=V.alt.cum-V.base.cum,rk=V.alt.risk,bk=V.base.risk;
+  const sh=Math.abs(dS)<.05?'점유율은 거의 그대로이고':`점유율은 ${Math.abs(dS).toFixed(1)}%p ${dS>0?'오르고':'내려가고'}`;
+  const pf=Math.abs(dP)<5?'이익 변화는 미미하며':`4분기 누적 이익은 ${money(Math.abs(dP))} ${dP>0?'늘고':'줄고'}`;
+  const rs=rk>bk?'현금 위험은 더 커집니다':rk<bk?'현금 위험은 줄어듭니다':'현금 위험은 그대로입니다';
+  const end=vd.tag==='유리'?'채택을 권고합니다.':vd.tag==='불리'?'지금은 권하지 않습니다.':vd.tag==='중립'?'굳이 서두를 이유는 없습니다.':'장단점을 따져 판단해 주십시오.';
+  return `${SIM_SEEDS}가지 전개를 분석했습니다. ${sh}, ${pf}, ${rs}. ${end}`;}
+function aiOn(){return fxOn()&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);}
+let aiBusy=false,aiT=null;
+function aiType(){const el=document.getElementById('aisay');if(!el)return;const full=el.getAttribute('data-t')||'';if(!aiOn()){el.querySelector('.tx').textContent=full;return;}
+  let i=0;const tx=el.querySelector('.tx');clearInterval(aiT);aiT=setInterval(()=>{if(!document.body.contains(el)){clearInterval(aiT);return;}i+=2;tx.textContent=full.slice(0,i);if(i>=full.length){clearInterval(aiT);const c=el.querySelector('.cur');if(c)c.remove();}},28);}
 function simDlg(){if(!prevSel||!S)return '';const [x,y]=prevSel.split(':').map(Number),ex=RECS[x],o=ex&&ex.opts[y];if(!o)return '';
+  if(aiBusy)return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg aid" style="max-width:560px;border-radius:16px 16px 0 0;max-height:92vh" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 분석</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div><div class="aiwait"><div class="aibrain" style="justify-content:center">${aiBrain()}</div><b role="status">AI 두뇌 분석 중…</b><div class="aiscan"><i></i></div><div class="muted" style="font-size:12px">거시 지표 · 경쟁사 · 사내 현황 · 국가 상황을 대조하고 있습니다</div></div></div></div>`;
   if(!simCache||simCache.k!==prevSel)simCache={k:prevSel,v:simCompute(o)};const V=simCache.v,r=compute(S),vd=simVerdict(V);
   const done=S.rep||{},dis=done[ex.key]||(o.cost>0&&o.cost>S.cash);
   const kpi=(t,v,c)=>`<div style="flex:1;min-width:92px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px"><div class="muted" style="font-size:11px">${t}</div><div class="num ${c||''}" style="font-weight:700;font-size:15px">${v}</div></div>`;
   const dS=(V.alt.sh[SIM_N-1].med-V.base.sh[SIM_N-1].med)*100;
-  return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg" style="max-width:560px;border-radius:16px 16px 0 0;max-height:92vh" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · 시뮬레이션</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div>
+  return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg aid" style="max-width:560px;border-radius:16px 16px 0 0;max-height:92vh" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 시뮬레이션</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div>
    <h3 style="margin:8px 0 2px">${o.label}${o.cost?` <span class="num muted" style="font-weight:400">(${money(o.cost)})</span>`:''}</h3>
    <p style="margin:0 0 8px;font-size:13px">${o.text}</p>
+   <div class="aibrain">${aiBrain()}<div class="aisay" id="aisay" data-t="${aiSay(V,vd,o).replace(/"/g,'&quot;')}" aria-live="polite"><span class="who">AI 두뇌 · 분석 결과</span><span class="tx">${aiSay(V,vd,o)}</span><span class="cur"></span></div></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${kpi('점유율 (4분기 뒤)',(dS>=0?'+':'−')+Math.abs(dS).toFixed(1)+'%p',Math.abs(dS)<.05?'muted':dS>0?'good':'bad')}${kpi('누적 이익 차이',(V.alt.cum-V.base.cum>=0?'+':'−')+money(Math.abs(V.alt.cum-V.base.cum)),Math.abs(V.alt.cum-V.base.cum)<5?'muted':V.alt.cum>V.base.cum?'good':'bad')}${kpi('현금 위험',RISK_T[V.alt.risk]+(V.alt.risk!==V.base.risk?' (유지 시 '+RISK_T[V.base.risk]+')':''),RISK_C[V.alt.risk])}${kpi('목표 충족 시나리오',Math.round(V.alt.goal*100)+'%'+(V.alt.goal!==V.base.goal?' (유지 '+Math.round(V.base.goal*100)+'%)':''),V.alt.goal>V.base.goal?'good':V.alt.goal<V.base.goal?'bad':'')}</div>
    <div class="disc" style="margin:6px 0"><b class="${vd.cls}">종합: ${vd.tag}</b> · ${vd.txt}</div>
    ${chartLine('글로벌 점유율',v=>pct(v,1),V.base.sh,V.alt.sh,V.s0,{goal:GOAL_SHARE})}
@@ -1104,7 +1143,7 @@ function render(){
   const r=compute(S),P=PRODUCTS[S.product];
   const allS=[['우리',r.share,'var(--accent)'],...Object.entries(RIV).map(([k,n])=>[n,r.gRiv[k],RC[k]])];
   app.innerHTML=`
-  <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span> <span class="muted" style="font-weight:400">· ${P.n} · 본사 ${CO[S.home].n}</span></h1>
+  <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span><span class="aisub">AI 두뇌 게임</span> <span class="muted" style="font-weight:400">· ${P.n} · 본사 ${CO[S.home].n}</span></h1>
    <div class="sub">글로벌 상품 패권 · ${S.diffName?'난이도 '+S.diffName+' · ':''}${DATA.real?DATA.msg+' 수요 비중 + 근사치 샘플':'샘플 근사치 데이터'} · 목표: 점유율 ${pct(GOAL_SHARE,0)}, 영업이익률 ${pct(GOAL_MARGIN,0)} 이상</div></div>
    ${xpBar()}${fxBtn()}${sndBtn()}<button class="btn" data-act="new">새 게임</button></div>
   ${tutBox()}${goalRing(r)}${coachBox(r)}
@@ -1326,8 +1365,9 @@ document.addEventListener('click',e=>{
   else if(a==='tutend'){S.tut=0;render();}
   else if(a==='fxtog'){try{localStorage.setItem(FX_KEY,fxOn()?'off':'on');}catch(e){}document.documentElement.classList.toggle('fxoff',!fxOn());if(S)render();else renderSetup();}
   else if(a==='mview'){mapView=k;render();}
-  else if(a==='simopen'){prevSel=k;simCache=null;render();const d=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]');if(d)d.scrollTop=0;}
-  else if(a==='simx'){prevSel=null;simCache=null;render();}
+  else if(a==='simopen'){prevSel=k;simCache=null;clearInterval(aiT);aiBusy=aiOn();render();const d=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]');if(d)d.scrollTop=0;
+    if(aiBusy){sfx('report');const kk=k;setTimeout(()=>{aiBusy=false;if(prevSel===kk&&S){render();aiType();sfx('mile');}},1000);}}
+  else if(a==='simx'){prevSel=null;simCache=null;aiBusy=false;clearInterval(aiT);render();}
   else if(a==='sheetx'){sheetC=null;render();}
   else if(a==='sheetmore'){sel=k;sheetC=null;tab='sales';render();const el=document.querySelector('.tabs');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
   else if(a==='sndtog'){try{localStorage.setItem(SND_KEY,sndOn()?'off':'on');}catch(e){}if(sndOn())sfx('ach');if(S)render();else renderSetup();}
