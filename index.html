@@ -191,6 +191,9 @@ details.exec>summary{cursor:pointer;min-height:36px;display:flex;align-items:cen
 .ibtn:hover{border-color:#3cc4bd;background:rgba(60,196,189,.18)}
 .ibtn.pri{background:#3cc4bd;border-color:#3cc4bd;color:#04201f}
 .ibtn.pri:hover{background:#6fd8d1}
+.story .ihero{padding-bottom:18px}.stlist{list-style:none;margin:10px 0 4px;padding:0;display:grid;gap:8px;text-align:left}.stlist li{border:1px solid rgba(180,230,226,.25);border-radius:10px;padding:9px 12px;background:rgba(8,30,34,.5)}.stlist b{display:block;color:#6fd8d1;font-size:14px}.stlist span{font-size:13px;line-height:1.5;color:#d3ecea}
+.stdots{display:flex;gap:6px;justify-content:center;margin:12px 0 4px}.stdots i{width:8px;height:8px;border-radius:50%;background:rgba(180,230,226,.3)}.stdots i.on{background:#3cc4bd}
+.stfx{animation:stin .45s both}@keyframes stin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.fxoff .stfx{animation:none}@media (prefers-reduced-motion:reduce){.stfx{animation:none}}
 .ifacts{display:flex;gap:clamp(14px,3vw,36px);margin-top:22px;font:500 12px var(--mono);color:#7fa8a5;flex-wrap:wrap}
 .ifacts b{display:block;font-size:22px;color:#eaf6f5;font-weight:500}
 .icap{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;padding:0 24px;opacity:0;pointer-events:none}
@@ -799,12 +802,28 @@ function renderIntro(){
    <div class="ihero" id="ihero"><div class="ieyebrow">시나리오 · 글로벌 상품 패권</div>
     <h1 class="ititle">정책 <em>게임</em></h1><div class="isub">政策遊戲<span>POLICY GAME</span></div><div class="aisub aisub-big">AI 두뇌 게임</div>
     <p class="ilead">하나의 상품을 골라 세계 시장을 장악하세요. 관세, 환율, 경쟁사의 신제품 속에서 CEO의 결정이 점유율과 수익성을 가릅니다.</p>
-    <div class="irow"><button class="ibtn pri" data-act="istart">게임 시작</button><button class="ibtn" data-act="film">▶ 인트로 영상</button>${resumeLabel()?`<button class="ibtn" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}${window.__ip?'<button class="ibtn" data-act="install">앱으로 설치</button>':''}</div>${window.__PWA&&!window.__ip?'<p class="ilead" style="font-size:12px;margin:12px 0 0">앱처럼 쓰려면 브라우저 메뉴의 "홈 화면에 추가"(iOS는 공유 → 홈 화면에 추가)를 누르세요.</p>':''}
+    <div class="irow"><button class="ibtn pri" data-act="istart">게임 시작</button><button class="ibtn" data-act="film">▶ 인트로 영상</button><button class="ibtn" data-act="story">📖 이야기</button>${resumeLabel()?`<button class="ibtn" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}${window.__ip?'<button class="ibtn" data-act="install">앱으로 설치</button>':''}</div>${window.__PWA&&!window.__ip?'<p class="ilead" style="font-size:12px;margin:12px 0 0">앱처럼 쓰려면 브라우저 메뉴의 "홈 화면에 추가"(iOS는 공유 → 홈 화면에 추가)를 누르세요.</p>':''}
     <div class="ifacts"><span><b>${CODES.length}개국</b>시장</span><span><b>4개</b>글로벌 상품</span><span><b>20분기</b>제한 시간</span><span><b>7~15%</b>목표 점유율(상품별)</span></div></div>
    <div class="icap" id="icap"><h2 id="icaph"></h2><p id="icapp"></p></div>
    <div class="ifilm" id="ifilm" hidden><div class="iprog"><i id="iprog"></i></div><button class="ibtn" data-act="skipfilm" style="padding:8px 14px;font-size:13px">건너뛰기</button></div></div>`;
   cancelAnimationFrame(introRAF);introRAF=requestAnimationFrame(drawIntro);
 }
+let storyIdx=null;const STORY_KEY='policygame.story';
+const storySeen=()=>{try{return !!localStorage.getItem(STORY_KEY);}catch(e){return false;}};
+const storyMark=()=>{try{localStorage.setItem(STORY_KEY,'1');}catch(e){}};
+const STORY=[
+ {k:'WHY',t:'왜 이 게임을 하나요',h:'세계 시장은 CEO의 결정으로 움직입니다',p:['관세가 오르고, 환율이 흔들리고, 경쟁사가 신제품을 내놓습니다. 같은 세상에서 누군가는 시장을 얻고 누군가는 무너집니다.','당신은 반도체·스마트폰·전기차·의류 중 하나를 골라 20분기(5년) 동안 세계 시장에 도전하는 CEO입니다. 공장을 어디에 짓고, 어느 나라에 팔고, 가격을 얼마로 할지 정책과 시장을 읽어 결정하세요.']},
+ {k:'HOW',t:'게임은 이렇게 진행됩니다',h:'한 분기마다 이 순서를 반복합니다',list:[['1','결정','가격·유통망·공장·R&D·광고를 정하고 미리보기로 효과를 확인합니다.'],['2','임원 보고','CSO·COO·CTO·CMO·CFO가 조사 결과와 선택지를 올립니다. 채택은 CEO가 합니다.'],['3','사건','관세·분쟁·경쟁사 움직임 같은 돌발 사건에서 단기 이익과 장기 포지션 중 하나를 고릅니다.'],['4','AI 두뇌 시뮬레이션','제안을 누르면 AI가 4분기 뒤를 미리 돌려 보여 줍니다. 결산에서 원인 TOP 3를 확인하세요.']]},
+ {k:'END',t:'결말은 이렇게 갈립니다',h:'20분기 뒤, 등급이 결정됩니다',list:[['승리','','목표 점유율과 이익률(4분기 연속)을 모두 달성하면 시장 패권을 차지합니다. 중간에 달성하면 지금 마무리(A)할지, 더 크게 이겨 S에 도전할지 고를 수 있습니다.'],['S · A','','S는 목표를 크게 넘긴 완벽한 승리, A는 목표 달성입니다.'],['B · C · D','','목표에 못 미쳤어도 점유율에 따라 등급이 매겨지고, 결과 카드와 다음 판 조언이 나옵니다.'],['패배','','현금이 바닥나 파산하거나 20분기까지 목표에 닿지 못하면 게임이 끝납니다.']]},
+ {k:'GO',t:'준비됐나요',h:'처음이라면 튜토리얼부터 시작하세요',p:['튜토리얼은 쉬움 난이도로 6분기 동안 한 단계씩 안내합니다. 익숙하다면 바로 상품과 본사를 골라 시작하세요.','이 이야기는 첫 화면의 "📖 이야기"에서 언제든 다시 볼 수 있습니다.'],go:1}];
+function renderStory(){const n=STORY.length,i=Math.max(0,Math.min(n-1,storyIdx)),x=STORY[i];
+  app.innerHTML=`<div class="intro story" id="story" role="region" aria-label="이야기 인트로 ${i+1}/${n}"><canvas id="ic" aria-hidden="true"></canvas><div class="scrim"></div>
+   <div class="ihero stslide ${fxOn()?'stfx':''}" id="stslide"><div class="ieyebrow">${i+1} / ${n} · ${x.t}</div><h2 class="ititle" style="font-size:clamp(22px,6vw,32px)">${x.h}</h2>
+    ${x.p?x.p.map(t=>`<p class="ilead">${t}</p>`).join(''):''}
+    ${x.list?`<ul class="stlist">${x.list.map(([a,b,c])=>`<li><b>${a}${b?' '+b:''}</b><span>${c}</span></li>`).join('')}</ul>`:''}
+    <div class="stdots" aria-hidden="true">${STORY.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div>
+    <div class="irow">${x.go?`<button class="ibtn pri" data-act="tut">튜토리얼로 시작</button><button class="ibtn" data-act="sskip" data-k="go">직접 시작</button>`:`<button class="ibtn pri" data-act="snext">다음</button>`}${i>0?'<button class="ibtn" data-act="sprev">이전</button>':''}${x.go?'':'<button class="ibtn" data-act="sskip">건너뛰기</button>'}</div></div></div>`;
+  cancelAnimationFrame(introRAF);introRAF=requestAnimationFrame(drawIntro);}
 function stopIntro(){cancelAnimationFrame(introRAF);introRAF=0;film=null;}
 function startFilm(){film={t0:performance.now(),scene:-1};$('#ihero').hidden=true;$('#ifilm').hidden=false;}
 function endFilm(){film=null;const hero=$('#ihero');if(hero)hero.hidden=false;const f=$('#ifilm');if(f)f.hidden=true;const cap=$('#icap');if(cap)cap.style.opacity=0;}
@@ -1402,7 +1421,7 @@ function guideBox(r){if(!coach||S.tut||S.q>=2)return '';const st=guideSteps(r);
    ${st.map((x,i)=>`<div class="gstep"><div><b>${i+1}. ${x.t}</b><br><span style="font-size:13px">${x.d}</span></div><button class="btn pri gbtn" data-act="gdo" data-k="${x.id}">${x.btn}</button></div>`).join('')||'<div class="gstep"><div><b>준비가 끝났습니다.</b><br><span style="font-size:13px">아래 <b>결정 제출 ▶</b>을 눌러 첫 분기를 마감하세요. 결과와 원인은 결산 화면에서 알려 드립니다.</span></div></div>'}
    <div class="row2" style="margin-top:8px"><button class="btn" data-act="reco" style="flex:0 1 auto">추천 한꺼번에 보기</button><button class="btn" data-act="hidecoach" style="flex:0 1 auto">안내 숨기기</button></div></div>`;}
 function render(){
-  if(!S){if(introOn)renderIntro();else renderSetup();return;}
+  if(!S){if(storyIdx!=null)renderStory();else if(introOn)renderIntro();else renderSetup();return;}
   setTimeout(saveGame,0);
   document.documentElement.classList.toggle('fxoff',!fxOn());
   const r=compute(S),P=PRODUCTS[S.product];
@@ -1700,7 +1719,7 @@ document.addEventListener('click',e=>{
   else if(a==='diff'){setup.diff=k;setup.xd=setup.xd||[];setup.xf=setup.xf||[];renderSetup();}
   else if(a==='xd'||a==='xf'){const arr=(setup[a]=setup[a]||[]);const ix=arr.indexOf(k);if(ix>=0)arr.splice(ix,1);else arr.push(k);renderSetup();}
   else if(a==='daily'){setup=dailyCfg(dateKey());startGame();}
-  else if(a==='tut'){tutPrev=JSON.parse(JSON.stringify(setup));setup=Object.assign({},setup,{set:'bal',diff:'easy',mission:'std',coach:true,xd:[],xf:[],tut:1});startGame();}
+  else if(a==='tut'){storyMark();storyIdx=null;stopIntro();tutPrev=JSON.parse(JSON.stringify(setup));setup=Object.assign({},setup,{set:'bal',diff:'easy',mission:'std',coach:true,xd:[],xf:[],tut:1});startGame();}
   else if(a==='tutend'){S.tut=0;render();}
   else if(a==='fxtog'){try{localStorage.setItem(FX_KEY,fxOn()?'off':'on');}catch(e){}document.documentElement.classList.toggle('fxoff',!fxOn());if(S)render();else renderSetup();}
   else if(a==='mview'){mapView=k;render();}
@@ -1718,7 +1737,11 @@ document.addEventListener('click',e=>{
   else if(a==='start')startGame();
   else if(a==='resume'){resumeGame();}
   else if(a==='install'){const p=window.__ip;if(p){p.prompt();window.__ip=null;}}
-  else if(a==='istart'){stopIntro();introOn=false;renderSetup();}
+  else if(a==='istart'){stopIntro();introOn=false;if(!storySeen()){storyIdx=0;renderStory();}else renderSetup();}
+  else if(a==='story'){stopIntro();introOn=false;storyIdx=0;renderStory();}
+  else if(a==='snext'){storyIdx=Math.min(STORY.length-1,storyIdx+1);renderStory();}
+  else if(a==='sprev'){storyIdx=Math.max(0,storyIdx-1);renderStory();}
+  else if(a==='sskip'){storyMark();storyIdx=null;stopIntro();renderSetup();}
   else if(a==='intro'){S=null;introOn=true;render();}
   else if(a==='film'){startFilm();}
   else if(a==='skipfilm'){endFilm();}
@@ -1764,7 +1787,10 @@ document.addEventListener('click',e=>{
     S.log.unshift(`[${qLabel(q)}] 매출 ${money(r.rev)}, 이익 ${money(r.profit)}, 점유율 ${pct(r.share)}`);S.news.forEach(n=>S.log.unshift('[소식] '+n));S.turnLogLen=S.log.length;S.rep={};
     const h=S.history;S.report={cur:h[h.length-1],prev:h[h.length-2],news:S.news,fc:fc1};render();afterTurnFx(r);}
 });
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.c[data-act]')){e.preventDefault();sel=e.target.dataset.k;sheetC=sel;render();}
+let _sx=null;document.addEventListener('touchstart',e=>{if(storyIdx!=null&&e.touches[0])_sx=e.touches[0].clientX;},{passive:true});
+document.addEventListener('touchend',e=>{if(storyIdx==null||_sx==null)return;const dx=(e.changedTouches[0]||{}).clientX-_sx;_sx=null;if(Math.abs(dx)>60){storyIdx=Math.max(0,Math.min(STORY.length-1,storyIdx+(dx<0?1:-1)));renderStory();}},{passive:true});
+document.addEventListener('keydown',e=>{if(storyIdx!=null&&!S){if(e.key==='ArrowRight'&&storyIdx<STORY.length-1){storyIdx++;renderStory();}else if(e.key==='ArrowLeft'&&storyIdx>0){storyIdx--;renderStory();}else if(e.key==='Escape'){storyMark();storyIdx=null;stopIntro();renderSetup();}}
+if((e.key==='Enter'||e.key===' ')&&e.target.matches('.c[data-act]')){e.preventDefault();sel=e.target.dataset.k;sheetC=sel;render();}
   if(e.key==='Escape'&&recPrev){recPrev=null;if(S)render();}else if(e.key==='Escape'&&prevSel){prevSel=null;simCache=null;if(S)render();}else if(e.key==='Escape'&&sheetC){sheetC=null;if(S)render();}});
 document.addEventListener('input',e=>{if(e.target.id==='price')$('#pv').textContent=e.target.value+'%';if(e.target.id==='cprice')$('#cpv').textContent=e.target.value+'%';});
 document.addEventListener('change',e=>{
