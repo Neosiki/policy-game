@@ -271,7 +271,7 @@ function J(w,a,b){w=String(w);const ch=w.charCodeAt(w.length-1),d=w[w.length-1];
 const loyOf=S=>S.loy==null?50:S.loy;
 const addLoy=(S,x)=>{S.loy=Math.max(0,Math.min(100,loyOf(S)+x));};
 function setCountrySet(s){CODES=SETS[s].slice();const M=MISSIONS[MISSION]||MISSIONS.std;GOAL_BASE=SETINFO[s][2]+M.ds;GOAL_SHARE=GOAL_BASE;GOAL_MARGIN=M.m;}
-const PGD={chip:-.075,phone:.005,ev:-.08,cloth:-.035};
+const PGD={chip:-.075,phone:0,ev:-.08,cloth:-.035};
 const goalFor=st=>Math.max(.05,SETINFO[st.set||'bal'][2]+(MISSIONS[st.mission||'std']||MISSIONS.std).ds+(PGD[st.product]||0));
 function applyGoal(p){GOAL_SHARE=Math.max(.05,GOAL_BASE+(PGD[p]||0));}
 function setMission(m){MISSION=MISSIONS[m]?m:'std';}
