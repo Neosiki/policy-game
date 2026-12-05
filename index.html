@@ -271,7 +271,7 @@ function J(w,a,b){w=String(w);const ch=w.charCodeAt(w.length-1),d=w[w.length-1];
 const loyOf=S=>S.loy==null?50:S.loy;
 const addLoy=(S,x)=>{S.loy=Math.max(0,Math.min(100,loyOf(S)+x));};
 function setCountrySet(s){CODES=SETS[s].slice();const M=MISSIONS[MISSION]||MISSIONS.std;GOAL_BASE=SETINFO[s][2]+M.ds;GOAL_SHARE=GOAL_BASE;GOAL_MARGIN=M.m;}
-const PGD={chip:-.075,phone:0,ev:-.08,cloth:-.035};
+const PGD={chip:-.065,phone:-.005,ev:-.05,cloth:-.04};
 const goalFor=st=>Math.max(.05,SETINFO[st.set||'bal'][2]+(MISSIONS[st.mission||'std']||MISSIONS.std).ds+(PGD[st.product]||0));
 function applyGoal(p){GOAL_SHARE=Math.max(.05,GOAL_BASE+(PGD[p]||0));}
 function setMission(m){MISSION=MISSIONS[m]?m:'std';}
@@ -338,8 +338,8 @@ function updateConflicts(S){
     const up=c.major?.035:.03, down=c.major?.045:.03;
     const r=RND();
     if(r<up&&c.lvl<3){c.lvl++;const t=conflictShift(S,c,1);
-      S.news.push('[분쟁] '+c.n+' 격화: '+LVL_NAME[c.lvl]+'. 유가 '+(CEFF[c.id]?'+'+Math.round(CEFF[c.id].oil*100)+'%':'영향 작음')+(t?' · '+t:''));}
-    else if(r>1-down&&c.lvl>0){c.lvl--;conflictShift(S,c,-1);S.news.push('[분쟁] '+c.n+' 완화: '+LVL_NAME[c.lvl]+'. 시장이 일부 안도합니다.');}
+      S.news.push('[분쟁] '+c.n+' 상황이 '+LVL_NAME[c.lvl]+' 단계로 격화되었습니다. 유가 '+(CEFF[c.id]?'+'+Math.round(CEFF[c.id].oil*100)+'%':'영향 작음')+(t?' · '+t:''));}
+    else if(r>1-down&&c.lvl>0){c.lvl--;conflictShift(S,c,-1);S.news.push('[분쟁] '+c.n+' 상황이 '+LVL_NAME[c.lvl]+' 단계로 완화되었습니다. 시장이 일부 안도합니다.');}
   });
 }
 function updateMacro(S,prevRisk){
@@ -365,7 +365,7 @@ function km(a,b){const A=CO[a],B=CO[b];if(a===b)return 0;
 function newGame(product, home){
   applyGoal(product);
   const S={product,home,q:0,cash:1100,pr:{},fx:{},rd:0,brand:0,fac:{},facQ:{},dist:{},distQ:{},strength:{},
-    history:[],log:[],policies:[],pendingEvent:null,over:null,cum:0,debt:0,rate:.015,ad:{},auto:0,deal:false,costMult:1,appealBonus:0,eco:false,gen:1,rivGen:{A:1,B:1,C:1,D:1},goldU:0,macro:{oil:80,gold:4000,dxy:100,vix:12+30*RISK_BASE,risk:RISK_BASE},eq:{},conf:CONF0.map(c=>({...c})),proj:null,mp:{},dw:{},dwn:{},fc:{},buzz:0,sinceShock:1,shocks:0,news:[],report:null,turnLogLen:0};
+    history:[],log:[],policies:[],pendingEvent:null,over:null,cum:0,debt:0,rate:.015,ad:{},auto:0,deal:false,costMult:1,appealBonus:(CO[home].labor>=2.3?.06:0),eco:false,gen:1,rivGen:{A:1,B:1,C:1,D:1},goldU:0,macro:{oil:80,gold:4000,dxy:100,vix:12+30*RISK_BASE,risk:RISK_BASE},eq:{},conf:CONF0.map(c=>({...c})),proj:null,mp:{},dw:{},dwn:{},fc:{},buzz:0,sinceShock:1,shocks:0,news:[],report:null,turnLogLen:0};
   CODES.forEach(c=>{S.pr[c]=1;S.fx[c]=1;S.eq[c]=100;S.mp[c]=1;S.dw[c]=1;S.dwn[c]=1;S.fc[c]=1;S.ad[c]=0;S.fac[c]=0;S.facQ[c]=0;S.dist[c]=0;S.distQ[c]=0;S.strength[c]={A:1,B:1,C:1,D:1};});
   S.fac[home]=1;S.dist[home]=1;
   return S;
@@ -381,20 +381,23 @@ function demandMult(S,c){const w=clampN(1+.2*((S.eq[c]||100)/100-1),.85,1.15);co
   return w*ev*(S.dw?S.dw[c]||1:1)*S.policies.reduce((a,p)=>a*((p.demand&&p.demand[c])||1)*((p.pdemand&&p.pdemand[S.product])||1),1);}
 function ship(S,f,c){const oilF=1+.35*(S.macro.oil/80-1); if(f===c) return .01*mult(S,'ship')*oilF;
   return Math.max(.01,.06*(km(f,c)/10000)/((CO[f].log+CO[c].log)/2))*mult(S,'ship')*oilF;}
-function strike(S,f){if(S.deal)return 0;return S.policies.reduce((a,p)=>a+((p.strike&&p.strike[f])||0),0);}
+function strike(S,f){const ef=-.1*(S.eff||0);if(S.deal)return ef;return ef+S.policies.reduce((a,p)=>a+((p.strike&&p.strike[f])||0),0);}
 function setAllPrice(S,v){CODES.forEach(c=>S.pr[c]=v);}
 function prodCost(S,f){const P=PRODUCTS[S.product];
   const lab=P.lab*(1-.2*S.auto);
   return S.costMult*P.cost*(lab*CO[f].labor*S.fx[f]*(S.deal?1.08:1)+(1-lab)*mult(S,'mat')*(1+.12*(S.macro.oil/80-1)))*(1-.04*S.rd)*(1-.03*Math.max(0,S.fac[f]-1));}
 function facCost(S,c){const L=S.fac[c]+S.facQ[c]; if(L>=4) return null;
   const disc=S.policies.reduce((a,p)=>a*((p.buildDisc&&p.buildDisc[c])?1-p.buildDisc[c]:1),1);
-  return Math.round(FAC_COST[L]*CO[c].build*PRODUCTS[S.product].bm*disc);}
+  return Math.round(FAC_COST[L]*CO[c].build*PRODUCTS[S.product].bm*disc*(S.q>=6?.88:1));}
+const rushCost=S=>20*Math.max(1,CODES.reduce((a,c)=>a+(S.fac[c]>0?1:0),0)),rushOk=S=>CODES.some(c=>S.fac[c]>0)&&!(S.rushQ!=null&&S.q-S.rushQ<4),effCost=S=>(S.eff||0)>=2?null:150*((S.eff||0)+1);
+function rush(S){if(!rushOk(S)||rushCost(S)>S.cash)return false;S.cash-=rushCost(S);S.rushQ=S.q;const m={};CODES.forEach(c=>{if(S.fac[c]>0)m[c]=-.3;});S.policies.push({title:'긴급 증산 (가동 +30%)',until:S.q+2,strike:m});S.log.unshift('[생산] 긴급 증산 ('+money(rushCost(S))+')');return true;}
+function bond(S){if(S.debt+400>1800)return false;S.debt+=400;S.bondD=(S.bondD||0)+400;S.cash+=392;S.log.unshift('[재무] 회사채 $400M 발행 (수수료 $8M, 이자 30% 할인)');return true;}
 function distCost(S,c){const L=S.dist[c]+S.distQ[c]; if(L>=4) return null; return Math.round(DIST_COST[L]*CO[c].build);}
 const rdCost=S=>S.rd>=5?null:120*(S.rd+1), brandCost=S=>S.brand>=5?null:90*(S.brand+1);
 
 // ---- core simulation (deterministic)
 function ensureDyn(S){if(S.mp)return;S.mp={};S.dw={};S.dwn={};S.fc={};CODES.forEach(c=>{S.mp[c]=1;S.dw[c]=1;S.dwn[c]=1;S.fc[c]=1;});}
-function homeBonus(S){return Math.max(0,.5-.125*S.q);} // 초기 판매 보너스: 본사 시장 가격 프리미엄, 4분기에 걸쳐 소멸
+function homeBonus(S){return Math.max(0,.4-.1*S.q);} // 초기 판매 보너스: 본사 시장 가격 프리미엄, 4분기에 걸쳐 소멸
 function compute(S){
   ensureDyn(S);
   const P=PRODUCTS[S.product]; const Wsum=w0(P);
@@ -423,7 +426,7 @@ function compute(S){
     mk[p.c].cost+=v*(p.pc+p.sh+p.tf);mk[p.c].rev+=v*p.pe;rev+=v*p.pe;prod+=v*p.pc;shipC+=v*p.sh;tarC+=v*p.tf;sold+=v;flows.push({f:p.f,c:p.c,v,margin:p.margin});});
   const lostW=CODES.reduce((a,c)=>a+rem[c],0);
   let up=S.rd*6+S.brand*5+S.auto*5+(S.deal?15:0); CODES.forEach(c=>{up+=S.fac[c]*8+S.dist[c]*5+S.ad[c]*10;});
-  const int=S.debt*S.rate;
+  const int=S.debt*S.rate-Math.min(S.bondD||0,S.debt)*S.rate*.3;
   const profit=rev-prod-shipC-tarC-up;
   let cf=0; // 공장 가동률
   const capTot=CODES.reduce((a,c)=>a+S.fac[c]*CAP*(1-Math.min(.9,strike(S,c))),0);
@@ -486,6 +489,15 @@ function mkBig(S){const pick=a=>a[Math.floor(RND()*a.length)];const q=S.q;
     opts:[{label:'R&D로 맞대응 ($100M)',cost:100,note:'R&D +1단계',long:'기술 격차를 줄여 다음 세대 경쟁에서 유리해집니다.',fn:S=>{S.rivGen[k]=Math.min(5,S.rivGen[k]+1);if(S.rd<4)S.rd++;}},
           {label:'가격으로 방어한다',cost:0,note:'전 시장 가격 −3%p',long:'고객 충성도 −3. 가격 경쟁에 끌려들어 갑니다.',fn:S=>{S.rivGen[k]=Math.min(5,S.rivGen[k]+1);addLoy(S,-3);CODES.forEach(c=>{S.pr[c]=Math.max(.7,+(S.pr[c]-.03).toFixed(2));});}},
           {label:'지켜본다',cost:0,note:'경쟁사 세대 +1',long:'기술 격차가 벌어져 점유율이 서서히 빠집니다.',fn:S=>{S.rivGen[k]=Math.min(5,S.rivGen[k]+1);}}]};},
+  ()=>({tag:'지정학',title:'미중 갈등 격화: 수출 제한',desc:'정부가 '+CO[us].n+' 시장으로의 수출 제한을 예고했습니다. 대응에 따라 앞으로 3분기 그 시장 수요가 달라집니다.',
+    opts:[{label:'제한을 감수한다',cost:0,note:'그 시장 수요 −15% (3분기)',long:'비용은 없지만 해당 시장 의존이 커 점유율이 눌립니다.',fn:S=>{S.policies.push({title:CO[us].n+' 수출 제한 (수요 −15%)',until:q+3,demand:{[us]:.85}});}},
+          {label:'현지 파트너와 합작 ($80M)',cost:80,note:'수요 −5%로 방어',long:'시장은 지키지만 파트너 의존으로 고객 충성도 −2.',fn:S=>{addLoy(S,-2);S.policies.push({title:CO[us].n+' 합작 대응 (수요 −5%)',until:q+3,demand:{[us]:.95}});}}]}),
+  ()=>({tag:'경쟁',title:'경쟁사 대형 인수합병',desc:'경쟁 진영이 대형 인수합병으로 몸집을 키웠습니다. 모든 시장에서 경쟁이 거세집니다.',
+    opts:[{label:'가격으로 맞선다 (가격 −3%p)',cost:0,note:'점유율 방어, 이익률 하락',long:'단기 방어, 고객 충성도 −3.',fn:S=>{addLoy(S,-3);CODES.forEach(c=>{S.pr[c]=Math.max(.7,+(S.pr[c]-.03).toFixed(2));});CODES.forEach(c=>{const k=rks.length?pick(rks):'A';S.strength[c][k]=Math.min(1.8,S.strength[c][k]*1.03);});}},
+          {label:'브랜드·품질로 차별화 ($100M)',cost:100,note:'경쟁은 +6%',long:'충성도 +5, 제품 매력 상승으로 장기 경쟁력을 키웁니다.',fn:S=>{addLoy(S,5);S.appealBonus+=.05;CODES.forEach(c=>{const k=rks.length?pick(rks):'A';S.strength[c][k]=Math.min(1.8,S.strength[c][k]*1.06);});}}]}),
+  ()=>({tag:'기술',title:'기술 세대 교체 압력',desc:'업계가 다음 세대 기술로 빠르게 넘어가고 있습니다. 투자하지 않으면 제품이 낡아 보입니다.',
+    opts:[{label:'R&D 긴급 투자 ($150M)',cost:150,note:'R&D +1단계',long:'장기 경쟁력 상승, 충성도 +2.',fn:S=>{if(S.rd<5)S.rd++;addLoy(S,2);}},
+          {label:'기존 제품으로 버틴다',cost:0,note:'당장 비용 없음',long:'제품 매력이 서서히 낮아집니다(장기 경쟁력 하락).',fn:S=>{S.appealBonus-=.05;}}]}),
   ()=>({tag:'실적',title:'분기 실적 압박',desc:'주주들이 단기 실적을 요구합니다. 비용을 줄여 숫자를 맞출지, 장기를 위해 버틸지 정해야 합니다.',
     opts:[{label:'광고·서비스 비용 삭감 (+$90M)',cost:0,note:'당장 현금이 늘어난다',long:'단기 현금 +$90M, 고객 충성도 −6. 나중에 가격 경쟁에 취약해집니다.',fn:S=>{S.cash+=90;addLoy(S,-6);}},
           {label:'투자를 유지한다',cost:0,note:'현금 변화 없음',long:'충성도를 지켜 장기 경쟁력을 유지합니다.',fn:S=>{}},
@@ -556,7 +568,7 @@ function mkEvent(S){
           {label:'업계 로비로 확대 ($60M)',cost:60,note:'관세 -8%p',fn:S=>S.policies.push({title:'본사→'+CO[c].n+' 관세 -8%p (협정+로비)',until:q+6,tariff:{from:S.home,to:c,add:-.08}})}]};},
   ()=>({tag:'경쟁',title:'경쟁사 가격 전쟁',desc:'경쟁사들이 가격을 내려 모든 시장에서 힘이 15% 강해집니다.',
     opts:[{label:'그대로 감수',cost:0,fn:S=>{CODES.forEach(c=>{S.strength[c].A*=1.15;S.strength[c].B*=1.15;S.strength[c].C*=1.15;});}},
-          {label:'가격 -5%p로 맞대응',cost:0,note:'우리 가격이 내려간다',long:'단기 점유율은 지키지만 고객 충성도 −4, 가격 경쟁에 길들어 갑니다.',fn:S=>{addLoy(S,-4);CODES.forEach(c=>{S.pr[c]=Math.max(.7,+(S.pr[c]-.05).toFixed(2));});CODES.forEach(c=>{S.strength[c].B*=1.07;});}}]}),
+          {label:'가격 -5%p로 맞대응',cost:0,note:'우리 가격이 내려간다',long:'단기 점유율은 지키지만 고객 충성도 −4. 점유율 8% 넘는 시장에서는 경쟁사가 물러나 세력 −5%.',fn:S=>{addLoy(S,-4);{const rr=compute(S);CODES.forEach(c=>{if(rr.mk[c].real>.08)['A','B','C'].forEach(k=>{S.strength[c][k]=Math.max(.6,S.strength[c][k]*.95);});});}CODES.forEach(c=>{S.pr[c]=Math.max(.7,+(S.pr[c]-.05).toFixed(2));});CODES.forEach(c=>{S.strength[c].B*=1.07;});}}]}),
   ()=>({tag:'기회',title:'중국 정부의 보조금 제안',desc:'중국 정부가 현지 투자에 쓸 보조금을 제안합니다. 대신 현지 기업과 기술을 나누라는 조건이 붙습니다. 한 번의 선택이 앞으로를 가릅니다.',
     opts:[{label:'받는다 (+$120M)',cost:0,note:'경쟁사 세력 +6%',fn:S=>{S.cash+=120;CODES.forEach(c=>['A','B','C'].forEach(k=>{S.strength[c][k]=Math.min(1.8,S.strength[c][k]*1.06);}));}},
           {label:'거절한다',cost:0,note:'제품 매력 소폭 상승, 브랜드 신뢰',long:'고객 충성도 +6. 신뢰가 쌓여 가격 경쟁에 강해집니다.',fn:S=>{S.appealBonus+=.05;addLoy(S,6);}},
@@ -632,7 +644,7 @@ function execMorale(key,o){const m=ensureMor(S);if(m[key]==null)return;if(!o||!o
 function endTurn(S){
   const r=compute(S);S.mstreak=r.margin>=GOAL_MARGIN?(S.mstreak||0)+1:0;
   S.cash+=r.profit-r.int;S.cum+=r.profit-r.int;S.rate=Math.min(.035,Math.max(.01,S.rate+(RND()-.5)*.004));
-  S.history.push({macro:{oil:S.macro.oil,gold:S.macro.gold,dxy:S.macro.dxy,vix:S.macro.vix,eqW:CODES.reduce((a,c)=>a+r.mk[c].D*S.eq[c],0)/r.totD,gv:S.goldU*S.macro.gold},eqC:Object.assign({},S.eq),int:r.int,debt:S.debt,byC:Object.fromEntries(CODES.map(c=>[c,r.mk[c].real])),revC:Object.fromEntries(CODES.map(c=>[c,r.mk[c].rev])),D:Object.fromEntries(CODES.map(c=>[c,r.mk[c].D])),price:CODES.reduce((a,c)=>a+S.pr[c],0)/CODES.length,up:r.up,gen:S.gen,q:S.q,share:r.share,rev:r.rev,profit:r.profit,margin:r.margin,riv:r.gRiv,cash:S.cash});
+  S.history.push({fs:Object.fromEntries(CODES.map(c=>[c,S.fac[c]])),bd:S.brand,macro:{oil:S.macro.oil,gold:S.macro.gold,dxy:S.macro.dxy,vix:S.macro.vix,eqW:CODES.reduce((a,c)=>a+r.mk[c].D*S.eq[c],0)/r.totD,gv:S.goldU*S.macro.gold},eqC:Object.assign({},S.eq),int:r.int,debt:S.debt,byC:Object.fromEntries(CODES.map(c=>[c,r.mk[c].real])),revC:Object.fromEntries(CODES.map(c=>[c,r.mk[c].rev])),D:Object.fromEntries(CODES.map(c=>[c,r.mk[c].D])),price:CODES.reduce((a,c)=>a+S.pr[c],0)/CODES.length,up:r.up,gen:S.gen,q:S.q,share:r.share,rev:r.rev,profit:r.profit,margin:r.margin,riv:r.gRiv,cash:S.cash});
   {const h=S.history[S.history.length-1];h.ds=Object.assign({},S.dist);h.prs=Object.assign({},S.pr);h.ads=Object.assign({},S.ad);h.rg=Object.assign({},S.rivGen);h.lost=r.lost;h.stg=Object.fromEntries(CODES.map(c=>[c,Object.values(S.strength[c]).reduce((a,b)=>a+b,0)]));}
   S.last=r;
   ensureDyn(S);
@@ -644,7 +656,7 @@ function endTurn(S){
   const g=()=>(RND()+RND()+RND()-1.5)*.014;
   CODES.forEach(c=>{for(const k in RIV){let s=S.strength[c][k]*(1+.0025+g());
     if(r.mk[c].real>.2&&k!=='D') s*=(k==='B'?1.016:1.01);
-    if(k==='A'&&r.mk[c].real>.1&&S.pr[c]<.92) s*=1.012; S.strength[c][k]=Math.min(1.8,Math.max(.6,s));}});
+    if(k==='A'&&r.mk[c].real>.1&&S.pr[c]<.92) s*=1.012; if(s>1.15)s-=(s-1.15)*.07; S.strength[c][k]=Math.min(1.8,Math.max(.6,s));}});
   S.news=[];
   if(S.built){S.built.f.forEach(c=>S.news.push('🏭 '+CO[c].n+' 공장 완공: 용량 +$'+CAP+'M/분기, 현지 생산비 단위가격의 '+Math.round(prodCost(S,c)*100)+'%'));
     if(S.built.d.length){const r2=compute(S);S.built.d.forEach(c=>S.news.push('🌐 '+CO[c].n+' 유통망 개통: 현지 점유율 예상 '+(r2.mk[c].share*100).toFixed(0)+'% (현지 경쟁 기준)'));}}
@@ -666,15 +678,16 @@ function endTurn(S){
   if(S.proj){S.proj.left--;if(S.proj.left<=0){const d=S.proj.dir;S.gen=S.proj.gen;S.buzz=3;S.proj=null;if(d==='cost')S.costMult*=.92;else if(d==='perf')S.appealBonus+=.3;else{S.eco=true;S.news.push('친환경 인증으로 탄소국경세 같은 역외산 부담이 면제됩니다.');}S.news.push('우리 신제품(세대 '+S.gen+')이 출시되었습니다. 3분기 동안 출시 효과를 받습니다.');}}
   CODES.forEach(c=>{const o=S.fx[c];{const T=(c==='US')?1:Math.pow(100/S.macro.dxy,.7);S.fx[c]=Math.min(1.3,Math.max(.7,T+(S.fx[c]-T)*.88+g()*2));}if(Math.abs(S.fx[c]/o-1)>.05)S.news.push(CO[c].n+' 환율이 '+((S.fx[c]/o-1)*100).toFixed(0)+'% 움직였습니다.');});
   S.q++; S.policies=S.policies.filter(p=>p.until>S.q-0);
+  if(S.cash<-400&&!S.bail&&S.q<=12){S.bail=1;S.cash+=400;S.debt+=400;S.news.push('🛟 자금난: 채권단이 긴급 구제 융자 $400M을 내줬습니다(1회). 부채가 늘었으니 이자 부담에 유의하세요.');}
   if(S.cash<-400){S.over={win:false,why:'자금난으로 파산했습니다.'};}
-  else if(S.q>=6&&r.share>=GOAL_SHARE&&S.mile&&S.mile.m&&r.margin>=GOAL_MARGIN&&S.sc&&r.share>=GOAL_SHARE+.06){S.over={win:true,why:'S등급 도전에 성공했습니다. 목표를 크게 넘겼습니다.'};}
-  else if(S.q>=6&&r.share>=GOAL_SHARE&&S.mile&&S.mile.m&&r.margin>=GOAL_MARGIN&&!S.sc&&!S.scAsked&&S.q<MAX_Q){S.scAsked=1;S.pendingEvent={tag:'목표 달성',noOpin:1,title:'목표를 달성했습니다',desc:'점유율과 이익률 목표를 모두 채웠습니다. 지금 승리(A등급)로 마무리할 수도 있고, 점유율 '+Math.round((GOAL_SHARE+.06)*100)+'%'+'를 넘겨 S등급에 도전할 수도 있습니다. 도전 중에는 목표 아래로 떨어져도 20분기 안에 다시 달성하면 승리합니다.',opts:[
+  else if(S.q>=6&&r.share>=GOAL_SHARE-.0005&&S.mile&&S.mile.m&&r.margin>=GOAL_MARGIN&&S.sc&&r.share>=GOAL_SHARE+.06){S.over={win:true,why:'S등급 도전에 성공했습니다. 목표를 크게 넘겼습니다.'};}
+  else if(S.q>=6&&r.share>=GOAL_SHARE-.0005&&S.mile&&S.mile.m&&r.margin>=GOAL_MARGIN&&!S.sc&&!S.scAsked&&S.q<MAX_Q){S.scAsked=1;S.pendingEvent={tag:'목표 달성',noOpin:1,title:'목표를 달성했습니다',desc:'점유율과 이익률 목표를 모두 채웠습니다. 지금 승리(A등급)로 마무리할 수도 있고, 점유율 '+Math.round((GOAL_SHARE+.06)*100)+'%'+'를 넘겨 S등급에 도전할 수도 있습니다. 도전 중에는 목표 아래로 떨어져도 20분기 안에 다시 달성하면 승리합니다.',opts:[
     {label:'지금 승리로 마무리',cost:0,note:'A등급(안전)',fn:S=>{S.over={win:true,why:'목표를 달성하고 일찍 마무리했습니다.'};}},
     {label:'S등급에 도전',cost:0,note:'점유율 '+Math.round((GOAL_SHARE+.06)*100)+'% 이상이면 즉시 S 승리',long:'욕심이 지나치면 목표 아래로 떨어질 수도 있습니다.',fn:S=>{S.sc=1;S.log.unshift('[도전] S등급 도전 시작');}}]};S.evTag2=S.evTag;S.evTag='목표 달성';}
-  else if(S.q>=MAX_Q){const ok=r.share>=GOAL_SHARE&&!!(S.mile&&S.mile.m)&&r.margin>=GOAL_MARGIN;S.over={win:ok,why:ok?'목표 점유율과 이익률을 모두 달성했습니다.':'20분기가 지났지만 목표에 닿지 못했습니다.'};}
+  else if(S.q>=MAX_Q){const ok=r.share>=GOAL_SHARE-.0005&&!!(S.mile&&S.mile.m)&&r.margin>=GOAL_MARGIN;S.over={win:ok,why:ok?'목표 점유율과 이익률을 모두 달성했습니다.':'20분기가 지났지만 목표에 닿지 못했습니다.'};}
   else if(S.pendingEvent){}
   else if((S.q===12||S.q===16)&&!(S.tut&&S.q<6)){S.pendingEvent=mkTurn(S);S.evTag2=S.evTag;S.evTag='전환점';}
-  else if(S.q>=1&&!(S.tut&&S.q<4)&&(S.q>=MAX_Q-4||S.policies.length<4)&&RND()<(S.q>=MAX_Q-4?.85:S.q>=6?.55:.5)){let ev=mkAny(S),n=0;while(((S.deal&&ev.tag==='노동')||ev.tag===S.evTag||ev.tag===S.evTag2)&&n++<10)ev=mkAny(S);S.evTag2=S.evTag;S.evTag=ev.tag;S.pendingEvent=ev;}
+  else if(S.q>=1&&!(S.tut&&S.q<4)&&(S.q>=MAX_Q-4||S.policies.length<4)&&RND()<(S.q>=MAX_Q-4?.85:S.q>=8?.65:S.q>=6?.55:.5)){let ev=mkAny(S),n=0;while(((S.deal&&ev.tag==='노동')||ev.tag===S.evTag||ev.tag===S.evTag2)&&n++<10)ev=mkAny(S);S.evTag2=S.evTag;S.evTag=ev.tag;S.pendingEvent=ev;}
   if(!S.over)worldShock(S);
   return r;
 }
@@ -696,7 +709,7 @@ function renderSetup(){
   document.documentElement.classList.toggle('fxoff',!fxOn());
   setMission(setup.mission||'std');setCountrySet(setup.set||'bal');applyGoal(setup.product);
   app.innerHTML=`
-  <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span><span class="aisub">AI 두뇌 게임</span></h1><div class="sub">${xpBar()}${fxBtn()}${sndBtn()}<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="intro">인트로 다시 보기</button>${resumeLabel()?`<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}당신은 CEO입니다. 경영진(영업, 생산, R&D, 마케팅, 재무)이 올리는 조사와 제언을 듣고, 모든 결정은 당신이 내려 20분기 안에 세계 점유율 ${pct(GOAL_SHARE,0)}를 차지하세요.</div></div></div>
+  <div class="top"><div><h1>정책 게임 <span class="muted" style="font-weight:400;font-size:15px">政策遊戲 · Policy Game</span><span class="aisub">AI 두뇌 게임</span></h1><div class="sub">${xpBar()}${fxBtn()}${sndBtn()}<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="intro">인트로 다시 보기</button>${resumeLabel()?`<button class="btn" style="padding:2px 10px;font-size:12px;margin-right:8px" data-act="resume">이어하기 · ${resumeLabel()}</button>`:''}당신은 CEO입니다. 경영진(영업, 생산, R&D, 마케팅, 재무)이 올리는 조사와 제언을 듣고, 모든 결정은 당신이 내려 20분기 안에 세계 점유율 ${pct(GOAL_SHARE,1)}를 차지하세요.</div></div></div>
   <div class="hero">
    <div class="panel"><h2>⚡ 빠른 시작</h2>
     ${(()=>{const P=PRODUCTS[setup.product],o=CO[setup.home],d=DIFF[setup.diff||'normal'];
@@ -724,7 +737,7 @@ function renderSetup(){
       const xd=setup.xd||[],xf=setup.xf||[];const spent=xd.reduce((a,c)=>a+dc[c],0)+xf.reduce((a,c)=>a+fc[c],0);const cash=DIFF[setup.diff||'normal'][1]-spent;
       return `<h2 style="margin-top:10px">1. 상품</h2>
       <div class="pick" style="grid-template-columns:1fr 1fr;margin:6px 0 12px">${Object.entries(PRODUCTS).map(([k,p])=>`<button class="card" data-act="prod" data-k="${k}" aria-pressed="${setup.product===k}"><b>${p.n}</b><span class="muted" style="font-size:12px">${p.desc}</span></button>`).join('')}</div>
-      <h2>2. 시장 범위</h2><div class="pick" style="grid-template-columns:1fr;margin:6px 0 12px">${Object.entries(SETINFO).map(([k,d])=>`<button class="card" data-act="mset" data-k="${k}" aria-pressed="${(setup.set||'bal')===k}"><b>${d[0]}</b><span class="muted" style="font-size:12px">${d[1]}</span><span class="num muted" style="font-size:12px;display:block">목표 점유율 ${pct(d[2],0)}</span></button>`).join('')}</div>
+      <h2>2. 시장 범위</h2><div class="pick" style="grid-template-columns:1fr;margin:6px 0 12px">${Object.entries(SETINFO).map(([k,d])=>`<button class="card" data-act="mset" data-k="${k}" aria-pressed="${(setup.set||'bal')===k}"><b>${d[0]}</b><span class="muted" style="font-size:12px">${d[1]}</span><span class="num muted" style="font-size:12px;display:block">목표 점유율 ${pct(goalFor(Object.assign({},setup,{set:k})),1)} (${PRODUCTS[setup.product].n} 기준)</span></button>`).join('')}</div>
       <h2>3. 본사 국가</h2><div class="chips" style="margin:6px 0 12px">${CODES.map(c=>`<button class="chip" data-act="home" data-k="${c}" aria-pressed="${setup.home===c}">${CO[c].n}</button>`).join('')}</div>
       <h2>4. 난이도</h2><div class="chips" style="margin:6px 0 4px">${Object.entries(DIFF).map(([k,d])=>`<button class="chip" data-act="diff" data-k="${k}" aria-pressed="${(setup.diff||'normal')===k}">${d[0]} · 시작 현금 $${f0(d[1])}M</button>`).join('')}</div>
       <p class="note" style="margin:0 0 12px">어려울수록 경쟁사가 세고 현금이 적습니다.</p>
@@ -733,7 +746,7 @@ function renderSetup(){
       <div class="chips" style="margin:4px 0 8px">${setup.home!=='KR'?'<button class="chip" style="font-size:12px;padding:3px 10px" aria-pressed="true" disabled>한국 (고정)</button>':''}${CODES.filter(c=>c!==setup.home&&c!=='KR').map(c=>{const on=xd.includes(c);return `<button class="chip" style="font-size:12px;padding:3px 10px" data-act="xd" data-k="${c}" aria-pressed="${on}" ${!on&&cash-dc[c]<100?'disabled':''}>${CO[c].n} ${money(dc[c])}</button>`;}).join('')}</div>
       <div class="note" style="margin:4px 0">공장을 처음부터 지을 나라</div>
       <div class="chips" style="margin:4px 0 8px">${setup.home!=='KR'?'<button class="chip" style="font-size:12px;padding:3px 10px" aria-pressed="true" disabled>한국 (고정)</button>':''}${CODES.filter(c=>c!==setup.home&&c!=='KR').map(c=>{const on=xf.includes(c);return `<button class="chip" style="font-size:12px;padding:3px 10px" data-act="xf" data-k="${c}" aria-pressed="${on}" ${!on&&cash-fc[c]<100?'disabled':''}>${CO[c].n} ${money(fc[c])}</button>`;}).join('')}</div>
-      <h2>6. 미션 (목표 선택)</h2><div class="chips" style="margin:6px 0 4px">${Object.entries(MISSIONS).map(([k,m])=>`<button class="chip" data-act="mis" data-k="${k}" aria-pressed="${(setup.mission||'std')===k}">${m.n}</button>`).join('')}</div><p class="note" style="margin:0 0 12px">${MISSIONS[setup.mission||'std'].d} (목표 점유율 ${pct(GOAL_SHARE,0)}, 이익률 ${pct(GOAL_MARGIN,0)})</p>
+      <h2>6. 미션 (목표 선택)</h2><div class="chips" style="margin:6px 0 4px">${Object.entries(MISSIONS).map(([k,m])=>`<button class="chip" data-act="mis" data-k="${k}" aria-pressed="${(setup.mission||'std')===k}">${m.n}</button>`).join('')}</div><p class="note" style="margin:0 0 12px">${MISSIONS[setup.mission||'std'].d} (이 설정의 목표 점유율 ${pct(GOAL_SHARE,1)}, 이익률 ${pct(GOAL_MARGIN,0)})</p>
       <h2>7. 안내</h2><div class="chips" style="margin:6px 0 12px"><button class="chip" data-act="coachtog" aria-pressed="${setup.coach!==false}">이사회 브리핑 ${setup.coach!==false?'켜짐':'꺼짐'}</button></div>
       <p style="margin:0 0 10px">시작 현금 <b class="num">${money(cash)}</b></p>`;})()}
     <button class="btn pri" data-act="start" style="width:100%;padding:11px">이 설정으로 시작</button></div></details></div>
@@ -836,16 +849,20 @@ function startGame(){sheetC=null;prevSel=null;simCache=null;setMission(setup.mis
   (setup.xf||[]).filter(c=>c!=='KR').forEach(c=>{const k=facCost(S,c);S.cash-=k;S.fac[c]=1;});
   sel=setup.home;S.setKey=setup.set||'bal';tab='ceo';coach=setup.coach!==false;mapMode='share';render();}
 let recPrev=null;
-function recPlan(){const r=compute(S),plan=[];let cash=S.cash;
-  CODES.filter(c=>S.dist[c]+S.distQ[c]===0).sort((a,b)=>r.mk[b].D-r.mk[a].D).slice(0,2).forEach(c=>{const k=distCost(S,c);if(k!=null&&k<=cash-150){cash-=k;plan.push({t:CO[c].n+' 유통망 +1',k,on:true,fn:()=>{S.cash-=k;S.distQ[c]++;S.log.unshift('[영업] '+CO[c].n+' 유통망 +1 ('+money(k)+')');}});}});
-  for(const f of CODES.slice().sort((a,b)=>prodCost(S,a)-prodCost(S,b))){const k=facCost(S,f);if(k!=null&&k<=cash-100){cash-=k;plan.push({t:CO[f].n+' 공장 +1',k,on:true,fn:()=>{S.cash-=k;S.facQ[f]++;S.log.unshift('[생산] '+CO[f].n+' 공장 +1 ('+money(k)+')');}});break;}}
-  const bc=brandCost(S),rc=rdCost(S),first=plan.length===0;
-  if(bc!=null&&bc<=cash-120){cash-=bc;plan.push({t:'글로벌 브랜드 '+(S.brand+1)+'단계',k:bc,on:first,fn:()=>{S.cash-=bc;S.brand++;S.log.unshift('[마케팅] 브랜드 '+S.brand+'단계 ('+money(bc)+')');}});}
-  if(rc!=null&&rc<=cash-120){cash-=rc;plan.push({t:'R&D '+(S.rd+1)+'단계',k:rc,on:false,fn:()=>{S.cash-=rc;S.rd++;S.log.unshift('[R&D] '+S.rd+'단계 ('+money(rc)+')');}});}
+function recPlan(){const r=compute(S),plan=[];let cash=S.cash;const st=S.recStyle||'bal',sup=r.lost>5,thin=r.margin<GOAL_MARGIN,res=st==='profit'?220:st==='grow'?90:140;
+  const add=(t,k,fn)=>{if(k<=cash-res){cash-=k;plan.push({t,k,on:true,fn});return true;}return false;};
+  if(sup&&rushOk(S)&&r.lost>20)add('긴급 증산: 2분기 가동 +30%',rushCost(S),()=>{rush(S);});
+  if(sup&&effCost(S)!=null)add('설비 개선 '+((S.eff||0)+1)+'단계: 용량 +10%',effCost(S),()=>{S.cash-=effCost(S);S.eff=(S.eff||0)+1;S.log.unshift('[생산] 설비 개선 '+S.eff+'단계');});
+  if(sup||r.util>.9||st==='grow'){for(const f of CODES.slice().sort((a,b)=>prodCost(S,a)-prodCost(S,b))){const k=facCost(S,f);if(k!=null&&add(CO[f].n+' 공장 +1',k,()=>{S.cash-=k;S.facQ[f]++;S.log.unshift('[생산] '+CO[f].n+' 공장 +1 ('+money(k)+')');}))break;}}
+  if(!sup||st==='grow'){CODES.filter(c=>S.dist[c]+S.distQ[c]===0).sort((a,b)=>r.mk[b].D-r.mk[a].D).slice(0,st==='grow'?2:1).forEach(c=>{const k=distCost(S,c);if(k!=null)add(CO[c].n+' 유통망 +1',k,()=>{S.cash-=k;S.distQ[c]++;S.log.unshift('[영업] '+CO[c].n+' 유통망 +1 ('+money(k)+')');});});}
+  if(st!=='profit'){const ac=CODES.filter(c=>S.dist[c]>0&&S.ad[c]<3&&!sup).sort((a,b)=>r.mk[a].share-r.mk[b].share)[0];if(ac){const k=adCost(S,ac);if(k!=null)add(CO[ac].n+' 광고 +1 (점유율 낮은 시장 보강)',k,()=>{S.cash-=k;S.ad[ac]++;S.log.unshift('[마케팅] '+CO[ac].n+' 광고 '+S.ad[ac]+'단계 ('+money(k)+')');});}}
+  const rc=rdCost(S);if(S.q>=2&&!S.proj&&S.rd<5&&rc!=null&&st!=='profit')add('R&D '+(S.rd+1)+'단계 (신제품 대비)',rc,()=>{S.cash-=rc;S.rd++;S.log.unshift('[R&D] '+S.rd+'단계 ('+money(rc)+')');});
+  const ac2=autoCost(S);if((thin||st==='profit')&&ac2!=null)add('자동화 '+(S.auto+1)+'단계 (원가 절감)',ac2,()=>{S.cash-=ac2;S.auto++;S.log.unshift('[자동화] '+S.auto+'단계 ('+money(ac2)+')');});
+  const bc=brandCost(S);if(bc!=null&&st!=='profit'&&!sup)add('글로벌 브랜드 '+(S.brand+1)+'단계',bc,()=>{S.cash-=bc;S.brand++;S.log.unshift('[마케팅] 브랜드 '+S.brand+'단계 ('+money(bc)+')');});
   if(!plan.length&&S.cash<250&&S.debt+200<=1500)plan.push({t:'차입 $200M으로 숨통 틔우기',k:0,on:false,fn:()=>borrow(S)});
   return plan;}
 function recDlg(){if(!recPrev||!S)return '';const tot=recPrev.filter(i=>i.on).reduce((a,i)=>a+i.k,0);
-  return `<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="추천 결정 미리보기"><h3 style="margin:0 0 4px">추천 결정 미리보기</h3>
+  return `<div class="ov"><div class="dlg" role="dialog" aria-modal="true" aria-label="추천 결정 미리보기"><h3 style="margin:0 0 4px">추천 결정 미리보기</h3><div class="chips" style="margin:4px 0 6px">${[['grow','공격적 확장'],['bal','균형'],['profit','수익 중심']].map(([k,n])=>`<button class="chip" data-act="recstyle" data-k="${k}" aria-pressed="${(S.recStyle||'bal')===k}">${n}</button>`).join('')}</div>
    <p class="note" style="margin:0 0 8px">참모가 고른 안입니다. 아무것도 집행되지 않았습니다. 빼고 싶은 항목은 체크를 풀고, 직접 승인하세요.</p>
    ${recPrev.length?`<div style="display:grid;gap:6px">${recPrev.map((i,n)=>`<label class="optcard" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" data-act="rect" data-k="${n}" ${i.on?'checked':''} style="width:20px;height:20px"><span><b>${i.t}</b> <span class="num">(${money(i.k)})</span></span></label>`).join('')}</div>
    <div class="disc" style="margin:10px 0">선택한 합계 <b class="num">${money(tot)}</b> · 집행 뒤 현금 <b class="num ${S.cash-tot<0?'bad':''}">${money(S.cash-tot)}</b></div>`:`<div class="disc" style="margin:10px 0">지금은 현금 여유가 부족하거나 이미 모두 갖춰서 추천할 항목이 없습니다.</div>`}
@@ -971,7 +988,7 @@ function globalPanel(r){
      ${!S.proj&&S.gen<5?`<div class="row2" style="margin-top:8px">${[['cost','원가 혁신','생산비 −8%',1],['perf','성능 혁신','점유율 우위 큼',1.3],['eco','친환경','탄소규제 면제',1]].map(([k,n,d,m])=>`<button class="btn" data-act="proj" data-k="${k}" ${Math.round(projCost(S)*m)>S.cash?'disabled':''}>${n}<br><small class="muted">${d} · ${money(Math.round(projCost(S)*m))}</small></button>`).join('')}</div>`:''}
      ${S.proj?`<div class="bar"><i style="width:${(1-S.proj.left/S.proj.total)*100}%"></i></div>`:''}</div>
    <div class="lv" style="display:block;margin-top:6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>차입</b> <span class="num">${money(S.debt)}</span><div class="note" style="margin:0">금리 ${(S.rate*100).toFixed(1)}%/분기 · 이자 ${money(S.debt*S.rate)}/분기</div></div>
-     <div style="display:flex;gap:6px"><button class="btn" data-act="borrow" ${S.debt+200>1500?'disabled':''}>+$200M</button><button class="btn" data-act="repay" ${S.debt<=0||S.cash<=0?'disabled':''}>상환</button></div></div></div>
+     <div style="display:flex;gap:6px"><button class="btn" data-act="borrow" ${S.debt+200>1500?'disabled':''}>+$200M</button><button class="btn" data-act="bond" ${S.debt+400>1800?'disabled':''} title="수수료 2%, 이자 30% 할인">회사채 $400M</button><button class="btn" data-act="repay" ${S.debt<=0||S.cash<=0?'disabled':''}>상환</button></div></div></div>
    <div class="lv" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>자동화</b> ${pips(S.auto,0,3)}<div class="note" style="margin:0">인건비 비중 −20%/단계, 고임금국에 유리</div></div>
      <button class="btn" data-act="auto" ${autoCost(S)==null||autoCost(S)>S.cash?'disabled':''}>${autoCost(S)==null?'최대':'+1단계 '+money(autoCost(S))}</button></div></div>
    <div class="lv" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><b>노사 협약</b> <span class="tag">${S.deal?'체결':'미체결'}</span><div class="note" style="margin:0">임금 +8%, 분기 $15M. 파업을 막습니다</div></div>
@@ -1030,6 +1047,8 @@ function tabBody(r){
      <div class="lv"><div class="note" style="margin:0">공장 1단계 매각</div><button class="btn" data-act="sellfac" data-k="${c}" ${S.fac[c]<1?'disabled':''}>+${money(sellVal(S,c))}</button></div>
      <p class="note">${o.n} 시장 공급처: ${srcs}</p>
      ${lv('자동화',pips(S.auto,0,3),'인건비 비중 −20%/단계, 고임금국에 유리',lvBtn('auto',null,autoCost(S)))}
+     ${lv('설비 개선',pips(S.eff||0,0,2),'전 공장 용량 +10%/단계(공장을 새로 짓지 않고 공급 병목을 푸는 길)',lvBtn('eff',null,effCost(S)))}
+     ${lv('긴급 증산',rushOk(S)?'':'<span class="tag">'+(CODES.some(c=>S.fac[c]>0)?'쿨다운 중':'공장 없음')+'</span>','2분기 동안 전 공장 가동 +30%. 4분기에 한 번',`<button class="btn" data-act="rush" ${rushOk(S)&&rushCost(S)<=S.cash?'':'disabled'}>${money(rushCost(S))}</button>`)}
      <div class="lv"><div><b>노사 협약</b> <span class="tag">${S.deal?'체결':'미체결'}</span><div class="note" style="margin:0">임금 +8%, 분기 $15M. 파업을 막습니다</div></div><button class="btn" data-act="deal">${S.deal?'해지':'체결'}</button></div>`;
   }
   if(tab==='rd'){
@@ -1059,7 +1078,7 @@ function tabBody(r){
   if(r.profit-r.int<0&&S.cash<300)msg+=' 적자가 이어지면 현금이 바닥납니다.';
   return exec('CFO 보고',msg)+`
    <div class="lv" style="border-top:0;padding-top:0"><div><b>차입</b> <span class="num">${money(S.debt)}</span><div class="note" style="margin:0">한도 $1,500M</div></div>
-    <div style="display:flex;gap:6px"><button class="btn" data-act="borrow" ${S.debt+200>1500?'disabled':''}>+$200M</button><button class="btn" data-act="repay" ${S.debt<=0||S.cash<=0?'disabled':''}>상환</button></div></div>
+    <div style="display:flex;gap:6px"><button class="btn" data-act="borrow" ${S.debt+200>1500?'disabled':''}>+$200M</button><button class="btn" data-act="bond" ${S.debt+400>1800?'disabled':''} title="수수료 2%, 이자 30% 할인">회사채 $400M</button><button class="btn" data-act="repay" ${S.debt<=0||S.cash<=0?'disabled':''}>상환</button></div></div>
    <div class="lv"><div><b>금 보유</b> <span class="num">${money(goldValue(S))}</span><div class="note" style="margin:0">금값 $${f0(S.macro.gold)}/oz · 분쟁이 격화되면 오르는 경향</div></div>
     <div style="display:flex;gap:6px"><button class="btn" data-act="buygold" ${S.cash<100?'disabled':''}>+$100M</button><button class="btn" data-act="sellgold" ${S.goldU<=0?'disabled':''}>전량 매각</button></div></div>
    <h2 style="margin-top:14px">이번 분기 예상 손익</h2>
@@ -1101,7 +1120,7 @@ function advise(r){
   out.push({who:'COO',key:'coo',find:[`가동률 ${pct(r.util,0)}, 놓친 판매 $${f0(r.lost)}M. 생산비가 가장 낮은 곳은 ${CO[best].n}(${pct(prodCost(S,best),0)}). 유가 $${S.macro.oil.toFixed(0)}로 운송비 ${sg0((S.macro.oil/80-1)*35)}, 원자재 ${sg0((S.macro.oil/80-1)*12)} 영향.`],opts:[
     best?O('공장 증설',`${CO[best].n} 공장 +1`,r.lost>5||r.util>=.9?'놓친 판매 만회, 원가 하락':'원가 하락(공급은 이미 충분)','건설비, 한 분기 뒤 가동',facCost(S,best),()=>{const k=facCost(S,best);S.cash-=k;S.facQ[best]++;L(CO[best].n+' 공장 +1 ('+money(k)+')');}):hold('공장은 최대입니다.'),
     autoCost(S)!=null?O('자동화 투자',`자동화 ${S.auto+1}단계`,'인건비 비중 −20%, 고임금국에 유리','선투자, 분기 고정비 +$5M',autoCost(S),()=>{const k=autoCost(S);S.cash-=k;S.auto++;L('자동화 '+S.auto+'단계 ('+money(k)+')');}):hold('자동화는 최대입니다.'),
-    sellable&&r.util<.6?O('비효율 공장 정리',`${CO[sellable].n} 공장 1단계 매각 +${money(sellVal(S,sellable))}`,'현금 확보, 고정비 절감','용량 감소',0,()=>{const v=sellVal(S,sellable);S.fac[sellable]--;S.cash+=v;L(CO[sellable].n+' 공장 1단계 매각 +'+money(v));}):hold('증설 없이 현재 용량으로 갑니다.')]});
+    sellable&&r.util<.6?O('비효율 공장 정리',`${CO[sellable].n} 공장 1단계 매각 +${money(sellVal(S,sellable))}`,'현금 확보, 고정비 절감','용량 감소',0,()=>{const v=sellVal(S,sellable);S.fac[sellable]--;S.cash+=v;L(CO[sellable].n+' 공장 1단계 매각 +'+money(v));}):(r.lost>5&&rushOk(S)?O('긴급 증산','2분기 전 공장 가동 +30%','공장 없이 공급 병목 완화','4분기에 한 번, 비용',rushCost(S),()=>{rush(S);L('긴급 증산');}):hold('증설 없이 현재 용량으로 갑니다.'))]});
   // CTO
   const avg=Object.values(S.rivGen).reduce((a,b)=>a+b,0)/4;
   const canProj=!S.proj&&S.gen<5;
@@ -1264,7 +1283,7 @@ function reportView(r){
    if(S.macro.vix>26)disc.push(['CFO',`VIX ${S.macro.vix.toFixed(0)}로 시장 변동성이 큽니다. 현금 완충을 우선하자는 입장입니다.`]);
    else if(pm&&S.macro.oil>pm.oil*1.05)disc.push(['COO',`유가가 ${((S.macro.oil/pm.oil-1)*100).toFixed(0)}% 올라 운송비·원자재 부담이 커졌습니다.`]);
    if(S.debt>0)disc.push(['CFO',`부채 ${money(S.debt)}에 분기 이자 ${money(r.int)}입니다. 이자 부담이 이익률을 ${pct(r.rev>0?r.int/r.rev:0,1)}p 깎고 있습니다.`]);
-   const rg=(Object.values(S.rivGen).reduce((a,b)=>a+b,0)/4);if(rg>S.gen+.4)disc.push(['CTO',`경쟁사 세대(평균 ${rg.toFixed(1)})가 우리(${S.gen})를 앞섭니다. 신제품이 시급하다고 봅니다.`]);}
+   const rg=(Object.values(S.rivGen).reduce((a,b)=>a+b,0)/4);if(rg>S.gen+.4)disc.push(['CTO',S.proj?`경쟁사 세대(평균 ${rg.toFixed(1)})가 앞서지만 세대 ${S.proj.gen} 개발이 진행 중입니다. 출시까지 ${S.proj.left}분기 남았습니다.`:`경쟁사 세대(평균 ${rg.toFixed(1)})가 우리(${S.gen})를 앞섭니다. 신제품이 시급하다고 봅니다.`]);}
   if(r.lost>5)disc.push(['COO','공급이 모자라 판매를 놓치고 있어 증설이 우선이라고 주장합니다.']);
   if(S.cash<250)disc.push(['CFO','현금이 $'+f0(Math.max(0,S.cash))+'M뿐이라 모든 제언을 한꺼번에 실행할 수 없습니다.']);
   return `<p class="note" style="margin:0 0 10px">임원은 조사 결과와 선택지만 올립니다. 각 임원의 안을 눌러 4분기 시뮬레이션을 보고, 채택 여부는 CEO(당신)가 결정합니다. 임원마다 분기에 한 번 고를 수 있습니다.</p>
@@ -1284,6 +1303,7 @@ function preview(r){
    <div><div class="k">매출</div><div class="v">${money(r.rev)}</div><div class="d">${d(r.rev,p&&p.rev)}</div></div>
    <div><div class="k">영업이익률</div><div class="v ${r.margin>=GOAL_MARGIN?'good':r.margin<0?'bad':''}">${pct(r.margin,0)}</div><div class="d">${d(r.margin,p&&p.margin,true)}</div></div>
    <div><div class="k">영업이익</div><div class="v ${r.profit>=0?'good':'bad'}">${money(r.profit)}</div><div class="d">${d(r.profit,p&&p.profit)}</div></div></div>
+   ${(()=>{const net=r.profit-r.int,pj=S.cash+2*net;return pj<-250?`<div class="disc" style="margin:0 0 8px;border-color:var(--bad)">🚨 현금 위험: 지금 흐름이면 2분기 안에 현금이 ${money(pj)}까지 내려갑니다(−$400M이면 파산). 큰 투자를 미루거나 차입·긴급 증산 대신 가격·비용을 점검하세요.</div>`:'';})()}
    ${r.lost>5?`<div class="disc" style="margin:0 0 8px;border-color:var(--bad)">⚠ 공급 부족으로 <b>$${f0(r.lost)}M</b> 매출 손실 예상<br><span style="font-size:12px">${urg(r)}</span></div>`:''}
    ${(()=>{if(!(CODES.some(c=>S.facQ[c]>0||S.distQ[c]>0)))return '';const C=simClone();C.pendingEvent=null;CODES.forEach(c=>{C.fac[c]+=C.facQ[c];C.facQ[c]=0;C.dist[c]+=C.distQ[c];C.distQ[c]=0;});const real=S;let r2;try{S=C;r2=compute(C);}finally{S=real;}return `<div class="disc" style="margin:0 0 8px">🏗 예약한 공장·유통망은 다음 분기부터 가동됩니다. 완공 후 예상: 점유율 ${dp(r2.share,r.share)} · 이익 <span class="${r2.profit>=r.profit?'good':'bad'}">${sM(r2.profit-r.profit)}</span>/분기</div>`;})()}
    <button class="btn" style="width:100%;margin-bottom:8px" data-act="reco">💡 추천 결정 미리보기</button>
@@ -1337,11 +1357,17 @@ const OPEN={};document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.da
 function sec(key,title,hint,body,dflt){const o=OPEN[key]===undefined?!!dflt:OPEN[key];return `<details class="sec" data-sec="${key}" ${o?'open':''}><summary><b>${title}</b><span class="muted">${hint||''}</span></summary>${body}</details>`;}
 const mOK=r=>!!(S.mile&&S.mile.m)&&r.margin>=GOAL_MARGIN;
 const mTxt=r=>S.mile&&S.mile.m?(r.margin>=GOAL_MARGIN?'달성 완료 · 보상 수령 · 유지 중':'달성 완료 · 지금은 목표 아래, 유지 필요'):'연속 '+(S.mstreak||0)+'/'+MSTREAK+'분기';
+function bneck(r){const rg=Object.values(S.rivGen).reduce((a,b)=>a+b,0)/4,nd=CODES.filter(c=>S.dist[c]>0).length;
+  if(r.lost>5)return `점유율이 멈춘 병목은 생산 능력입니다(놓친 판매 $${f0(r.lost)}M). 생산 탭에서 긴급 증산·설비 개선·공장 증설을 쓰세요.`;
+  if(r.margin<GOAL_MARGIN)return '병목은 이익률입니다. 원가(자동화·공장 위치)와 가격을 점검하세요.';
+  if(rg>S.gen+.4)return '병목은 제품 경쟁력입니다. 경쟁사 세대가 앞서 있어 R&D 신제품이 필요합니다.';
+  if(nd<Math.min(CODES.length,8))return `병목은 시장 범위입니다. 유통망이 열린 곳이 ${nd}곳뿐입니다. 큰 시장을 더 여세요.`;
+  return '병목은 경쟁 심화입니다. 브랜드·광고·고객 충성도로 방어하세요.';}
 function etaTxt(r){const h=S.history;if(h.length<2)return '';const n=Math.min(4,h.length),base=h[h.length-n].share,sl=(r.share-base)/n,gap=GOAL_SHARE-r.share;
-  if(gap<=0)return '목표 점유율 달성 상태입니다';if(sl<=.0004)return '현재 속도로는 목표 도달이 어렵습니다. 속도를 올려야 합니다';
+  if(gap<=0)return '목표 점유율 달성 상태입니다';if(sl<=.0004)return '현재 속도로는 목표 도달이 어렵습니다. '+bneck(r);
   const k=Math.ceil(gap/sl),left=MAX_Q-S.q;return k<=left?`현재 속도(분기 +${(sl*100).toFixed(1)}%p)라면 약 ${k}분기 뒤(${qLabel(S.q+k)}) 목표 달성 예상`:`현재 속도라면 남은 ${left}분기 안에 못 닿습니다. 분기마다 +${(gap/Math.max(1,left)*100).toFixed(1)}%p가 필요합니다`;}
 function milePop(t){if(!fxOn())return;const d=document.createElement('div');d.className='mpop';d.setAttribute('role','status');d.textContent=t.replace(/^🏅 /,'🏅 ').replace(/ 보너스.*$/,'');document.body.appendChild(d);setTimeout(()=>d.remove(),2500);}
-function tipBox(r){if(!coach||!S||(S.tut&&S.q<6)||S.over)return '';S.tipsSeen=S.tipsSeen||{};
+function tipBox(r0){if(!coach||!S||(S.tut&&S.q<6)||S.over||!S.history.length)return '';S.tipsSeen=S.tipsSeen||{};const L0=S.history[S.history.length-1],r=Object.assign({},r0,{share:L0.share,margin:L0.margin,lost:L0.lost||0});
   const fc=CODES.reduce((a,c)=>a+S.fac[c],0);
   const T=[['lost',r.lost>5,'공급 부족: 놓친 판매가 생겼습니다. 생산 탭에서 생산비가 싼 나라에 공장을 지으세요.'],
    ['fac2',fc>=2,'공장 2개 확보! 큰 시장 가까이와 인건비가 싼 곳을 나눠 쓰면 운송비와 관세를 줄일 수 있습니다.'],
@@ -1356,10 +1382,10 @@ function tipBox(r){if(!coach||!S||(S.tut&&S.q<6)||S.over)return '';S.tipsSeen=S.
    ['fin',S.q>=MAX_Q-4,'최종 도전 구간입니다. 사건이 잦고 도박형 선택지가 늘어납니다. 현금 여유를 남겨 두세요.']];
   const t=T.find(x=>x[1]&&!S.tipsSeen[x[0]]);if(!t)return '';
   return `<div class="tipbox" role="note"><span>💡 ${t[2]}</span><button class="btn" data-act="tipok" data-k="${t[0]}">확인</button></div>`;}
-function goalBar(r){const lef=Math.max(0,MAX_Q-S.q),gap=Math.max(0,GOAL_SHARE-r.share)*100,mg=Math.max(0,GOAL_MARGIN-r.margin)*100,st=S.mstreak||0,pc=Math.min(100,r.share/GOAL_SHARE*100);
+function goalBar(r0){const L0=S.history[S.history.length-1],r=Object.assign({},r0);if(L0){r.share=L0.share;r.margin=L0.margin;}if(Math.round(r.share*1000)>=Math.round(GOAL_SHARE*1000))r.share=Math.max(r.share,GOAL_SHARE);const lef=Math.max(0,MAX_Q-S.q),gap=Math.max(0,GOAL_SHARE-r.share)*100,mg=Math.max(0,GOAL_MARGIN-r.margin)*100,st=S.mstreak||0,pc=Math.min(100,r.share/GOAL_SHARE*100);
   const ms=[[.03,'3%',20],[.05,'5%',40],[.07,'7%',50],[.10,'10%',60]].filter(x=>x[0]<GOAL_SHARE).map(x=>({p:x[0]/GOAL_SHARE*100,l:x[1],b:x[2],ok:!!(S.mile&&S.mile['s'+x[1]])}));
   const nx=ms.find(m=>!m.ok);
-  return `<div class="goalbar" role="group" aria-label="목표 진행">${S.q>=MAX_Q-4?'<div class="final">🔥 최종 도전 구간 — 사건이 잦아지고 판돈이 커집니다</div>':''}<div class="gtxt"><b>🎯 목표까지</b> 점유율 ${gap>0?'<b>+'+Math.max(.1,gap).toFixed(1)+'%p</b>':'<b class="good">달성</b>'} · 이익률 ${S.mile&&S.mile.m?(mg>0?'<b class="bad">달성 완료, 지금은 목표 아래(+'+Math.max(.1,mg).toFixed(1)+'%p 필요)</b>':'<b class="good">달성 완료 · 유지 중</b>'):(mg>0?'<b>+'+Math.max(.1,mg).toFixed(1)+'%p</b>':'<b>연속 '+st+'/'+MSTREAK+'분기</b>')} · <b>남은 ${lef}분기</b></div>
+  return `<div class="goalbar" role="group" aria-label="목표 진행">${S.q>=MAX_Q-4?'<div class="final">🔥 최종 도전 구간 — 사건이 잦아지고 판돈이 커집니다</div>':''}<div class="gtxt"><b>🎯 목표까지</b> 점유율 ${gap>0?'<b>+'+Math.max(.1,gap).toFixed(1)+'%p</b>':'<b class="good">달성</b>'} · 이익률 ${S.mile&&S.mile.m?(mg>0?'<b class="bad">달성 완료, 지금은 목표 아래(+'+Math.max(.1,mg).toFixed(1)+'%p 필요)</b>':'<b class="good">달성 완료 · 유지 중</b>'):(mg>0?'<b>+'+Math.max(.1,mg).toFixed(1)+'%p</b>':'<b>연속 '+st+'/'+MSTREAK+'분기</b>')} · <b>남은 ${lef}분기</b></div><div class="note" style="margin:2px 0 0;font-size:12px">지난 결산 기준 · 🏁 승리 조건: 점유율 ${pct(GOAL_SHARE,1)} 이상과 이익률 ${pct(GOAL_MARGIN,0)} 목표를 모두 달성하면 마무리·S도전 선택창이 뜹니다. 점유율이 다시 내려가면 미달로 돌아갑니다.</div>
    <div class="gbar" role="img" aria-label="점유율 목표 진행 ${Math.round(pc)}%"><i style="width:${pc.toFixed(1)}%"></i>${ms.map(m=>`<b style="left:${m.p.toFixed(1)}%" class="${m.ok?'on':''}"></b>`).join('')}</div>
    <div style="font-size:13px">⏱ ${etaTxt(r)||'몇 분기 더 지나면 예상 속도가 나옵니다'}</div>
    <div class="muted" style="font-size:12px">${nx?'다음 보상: 점유율 '+nx.l+' 돌파 시 보너스 $'+nx.b+'M':'중간 보상을 모두 받았습니다. 이제 목표를 향해!'}</div></div>`;}
@@ -1430,7 +1456,7 @@ function donut(cur){const r=S.last||{},rev=cur.rev||0;if(rev<=0)return '';const 
 function cashFlow(cur){const cs=S.history.map(h=>h.cash).filter(v=>typeof v==='number');const d=cs.length>1?cs[cs.length-1]-cs[cs.length-2]:null;
   return `<div class="cell">${spark(cs,150,56,cur.cash>=0?'var(--good)':'var(--bad)')}<div class="num" style="font-weight:700">${money(cur.cash)}</div><div class="cap">현금${d!=null?` · 전 분기 대비 <span class="${d>=0?'good':'bad'}">${d>=0?'+':'−'}${money(Math.abs(d))}</span>`:''}</div></div>`;}
 function dashboard(cur,prev){return raceBars(cur,prev)+`<div class="dash">${donut(cur)}${cashFlow(cur)}</div>`;}
-function causes(cur,prev){const out=[],M=sM;
+function causes(cur,prev){const hh=S.history,pp=hh[hh.length-3],out=[],M=sM;
   if(!prev){CODES.map(c=>[c,cur.revC[c]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,2).forEach(([c,v])=>out.push({good:1,amt:v,t:CO[c].n+' 시장에서 첫 매출 $'+f0(v)+'M',d:'유통망이 열려 있는 곳에서 팔았습니다.'}));
     if(cur.lost>5)out.push({good:0,amt:-cur.lost,t:'공급 부족으로 놓친 판매 $'+f0(cur.lost)+'M',d:'공장을 늘리면 채울 수 있습니다.'});return out.slice(0,3);}
   CODES.forEach(c=>{const dR=cur.revC[c]-prev.revC[c];if(Math.abs(dR)<4)return;let t,d;
@@ -1442,13 +1468,17 @@ function causes(cur,prev){const out=[],M=sM;
     else if(cur.D[c]/prev.D[c]-1>=0&&dR<0){t=CO[c].n+' 점유율 하락, 매출 '+M(dR);d=cur.lost>5?'공장이 모자라 물량을 다 대지 못했습니다.':'수요는 늘었지만 경쟁사에 점유율을 내줬습니다.';}
     else if(cur.D[c]/prev.D[c]-1<=-.02&&dR>0){t=CO[c].n+' 점유율 상승, 매출 '+M(dR);d='수요는 줄었지만 우리 점유율이 올라 매출이 늘었습니다.';}
     else{const dD=cur.D[c]/prev.D[c]-1;t=CO[c].n+' 시장 '+(Math.abs(dD)>=.02?'수요 '+(dD>=0?'+':'−')+Math.abs(dD*100).toFixed(0)+'%':'환율·관세 변화')+', 매출 '+M(dR);d='시장 환경이 바뀐 영향입니다.';}
-    out.push({good:dR>=0,amt:dR,t,d});});
+    out.push({good:dR>=0,amt:dR,t,d,gen:d==='시장 환경이 바뀐 영향입니다.'});});
+  {const sf=o=>o&&o.fs?Object.values(o.fs).reduce((a,b)=>a+b,0):null,tR=o=>Object.values(o.revC).reduce((a,b)=>a+b,0),dT=tR(cur)-tR(prev);
+   if(dT>0&&pp&&sf(prev)!=null&&sf(pp)!=null&&sf(prev)>sf(pp))out.push({good:1,amt:dT*.8,t:'공장 완공으로 공급 회복, 매출 '+M(dT),d:'새 공장이 가동되어 놓친 판매가 $'+f0(prev.lost||0)+'M → $'+f0(cur.lost||0)+'M로 줄었습니다.'});
+   if(dT>0&&cur.bd!=null&&prev.bd!=null&&cur.bd>prev.bd)out.push({good:1,amt:dT*.6,t:'글로벌 브랜드 투자 효과, 매출 '+M(dT),d:'브랜드가 올라 전 시장 수요가 늘었습니다.'});}
+
   if(cur.lost>5)out.push({good:0,amt:-cur.lost,t:'공급 부족으로 놓친 판매 $'+f0(cur.lost)+'M',d:'공장을 늘리면 채울 수 있습니다.'});
   if(prev&&out.length<3){const ds=(cur.share-prev.share)*100,dp2=cur.profit-prev.profit;
     if(Math.abs(ds)>=.05)out.push({good:ds>0,amt:.5,t:'글로벌 점유율 '+(ds>0?'+':'−')+Math.abs(ds).toFixed(1)+'%p',d:ds>0?'지난 분기보다 점유율이 올랐습니다.':'지난 분기보다 점유율이 내려갔습니다.'});
     if(out.length<3&&Math.round(Math.abs(dp2))>0)out.push({good:dp2>0,amt:.4,t:'영업이익 '+sM(dp2),d:dp2>0?'매출 증가나 원가 개선이 이익으로 이어졌습니다.':'매출 감소나 비용 증가가 이익을 깎았습니다.'});
     if(out.length<3&&Math.abs(cur.margin-prev.margin)>=.005)out.push({good:cur.margin>prev.margin,amt:.3,t:'영업이익률 '+pct(prev.margin,0)+' → '+pct(cur.margin,0),d:cur.margin>prev.margin?'원가 구조가 나아졌습니다.':'마진이 얇아졌습니다.'});}
-  out.sort((a,b)=>Math.abs(b.amt)-Math.abs(a.amt));if(!out.length)out.push({good:1,amt:0,t:'지난 분기와 비슷한 흐름',d:'큰 변화 없이 이어졌습니다.'});return out.slice(0,3);}
+  out.sort((a,b)=>(a.gen?1:0)-(b.gen?1:0)||Math.abs(b.amt)-Math.abs(a.amt));if(!out.length)out.push({good:1,amt:0,t:'지난 분기와 비슷한 흐름',d:'큰 변화 없이 이어졌습니다.'});return out.slice(0,3);}
 function headline(R){const cur=R.cur,prev=R.prev,n=(R.news||[]).filter(x=>x.indexOf('🏅')!==0);
   const sh=prev?(cur.share-prev.share)*100:0;let h;
   if(n.find(x=>x.indexOf('⚔')===0))h=n.find(x=>x.indexOf('⚔')===0).replace(/^⚔ /,'');
@@ -1571,7 +1601,7 @@ function toast(msg){if(!fxOn())return;let c=document.getElementById('toasts');if
   setTimeout(()=>{const t=document.createElement('div');t.className='toast';t.textContent=msg;c.appendChild(t);setTimeout(()=>t.remove(),3000);},slot);}
 function confetti(){if(!fxOn()||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;const cols=['#e8b339','#3cc4bd','#ec7468','#7b8cde','#5cc47c'];
   for(let i=0;i<36;i++){const d=document.createElement('div');d.className='cf';d.style.left=(Math.random()*100)+'vw';d.style.background=cols[i%5];d.style.setProperty('--dx',((Math.random()-.5)*160)+'px');d.style.setProperty('--rot',(Math.random()*720)+'deg');d.style.animationDelay=(Math.random()*.4)+'s';document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}}
-function goalRing(r){const a=Math.min(1,r.share/GOAL_SHARE),b=(S.mile&&S.mile.m)?(r.margin>=GOAL_MARGIN?1:.75):r.margin>=GOAL_MARGIN?Math.max(.04,Math.min(1,(S.mstreak||0)/MSTREAK)):Math.max(0,Math.min(1,r.margin/GOAL_MARGIN)*.9),R1=40,R2=28,C1=2*Math.PI*R1,C2=2*Math.PI*R2;
+function goalRing(r0){const L0=S.history[S.history.length-1],r=Object.assign({},r0);if(L0){r.share=L0.share;r.margin=L0.margin;}if(Math.round(r.share*1000)>=Math.round(GOAL_SHARE*1000))r.share=Math.max(r.share,GOAL_SHARE);const a=Math.min(1,r.share/GOAL_SHARE),b=(S.mile&&S.mile.m)?(r.margin>=GOAL_MARGIN?1:.75):r.margin>=GOAL_MARGIN?Math.max(.04,Math.min(1,(S.mstreak||0)/MSTREAK)):Math.max(0,Math.min(1,r.margin/GOAL_MARGIN)*.9),R1=40,R2=28,C1=2*Math.PI*R1,C2=2*Math.PI*R2;
   const okS=r.share>=GOAL_SHARE,okM=mOK(r);
   return `<div class="gring"><svg width="96" height="96" viewBox="0 0 100 100" role="img" aria-label="이사회 목표 진행: 점유율 ${Math.round(a*100)}%, 이익률 ${Math.round(b*100)}%">
    <circle cx="50" cy="50" r="${R1}" fill="none" stroke="var(--line,#ddd)" stroke-width="9"/><circle class="gc" cx="50" cy="50" r="${R1}" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(a*C1).toFixed(1)} ${C1.toFixed(1)}" transform="rotate(-90 50 50)"/>
@@ -1718,6 +1748,10 @@ document.addEventListener('click',e=>{
   else if(a==='buygold'){buyGold(S);render();}
   else if(a==='sellgold'){sellGold(S);render();}
   else if(a==='borrow'){borrow(S);render();}
+  else if(a==='bond'){bond(S);render();}
+  else if(a==='rush'){if(rush(S))sfx('mile');render();}
+  else if(a==='eff'){const c=effCost(S);spend(c,()=>{S.eff=(S.eff||0)+1;S.log.unshift('[생산] 설비 개선 '+S.eff+'단계 ('+money(c)+')');});}
+  else if(a==='recstyle'){S.recStyle=k;recPrev=recPlan();render();}
   else if(a==='repay'){repay(S);render();}
   else if(a==='auto'){const c=autoCost(S);spend(c,()=>{S.auto++;S.log.unshift('[자동화] '+S.auto+'단계 ('+money(c)+')');});}
   else if(a==='deal'){S.deal=!S.deal;S.log.unshift('[노사] 협약 '+(S.deal?'체결':'해지'));render();}
