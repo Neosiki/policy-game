@@ -140,7 +140,7 @@ table.t tr[data-act]{cursor:pointer}table.t tr[aria-selected=true]{background:va
 .dlg.aid .tag{background:#0e3a3e;color:#8ff2ea;border:1px solid #1fa7a1}
 .dlg.aid .disc{background:rgba(60,210,203,.08);border-color:var(--line)}
 .aibrain{display:flex;align-items:center;gap:10px;margin:8px 0}
-.aibrain svg{flex:none;width:64px;height:64px;overflow:visible}
+.aibrain canvas{flex:none}
 .aibrain .ln{stroke:#3cd2cb;stroke-opacity:.55;stroke-width:1}
 .aibrain .nd{fill:#7fe9e2}.aibrain .ring{fill:none;stroke:#ffa63c;stroke-width:1.4;stroke-dasharray:5 4;transform-origin:32px 32px}
 .aibrain .nd{animation:aip 2s ease-in-out infinite}.aibrain .nd:nth-child(2n){animation-delay:.5s}.aibrain .nd:nth-child(3n){animation-delay:1s}
@@ -1020,8 +1020,21 @@ function simVerdict(S0){const b=S0.base,a=S0.alt,dS=(a.sh[SIM_N-1].med-b.sh[SIM_
   const parts=[`점유율 ${dS>=0?'+':'−'}${Math.abs(dS).toFixed(1)}%p`,`4분기 누적 이익 ${dP>=0?'+':'−'}${money(Math.abs(dP))}`,`현금 위험 ${RISK_T[b.risk]} → ${RISK_T[a.risk]}`];
   const same=Math.abs(dS)<.05&&Math.abs(dP)<5&&a.risk===b.risk;
   return {txt:same?'현 상태 유지와 거의 차이가 없습니다.':parts.join(', ')+'.',tag:same?'중립':score>1?'유리':score<-1?'불리':'장단점 혼재',cls:same?'muted':score>1?'good':score<-1?'bad':''};}
-function aiBrain(){const N=[[32,8],[12,20],[52,18],[22,38],[44,40],[32,56],[8,46],[56,48]],E=[[0,1],[0,2],[1,3],[2,4],[3,4],[3,5],[4,5],[1,6],[2,7],[6,3],[7,4],[0,3],[0,4]];
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring" cx="32" cy="32" r="29"/>${E.map(([a,b])=>`<line class="ln" x1="${N[a][0]}" y1="${N[a][1]}" x2="${N[b][0]}" y2="${N[b][1]}"/>`).join('')}${N.map(([x,y])=>`<circle class="nd" cx="${x}" cy="${y}" r="2.6"/>`).join('')}</svg>`;}
+const AIB=(()=>{const P=[],n=84;for(let k=0;k<n;k++){const h=k%2?1:-1,t=Math.acos(1-2*(k+.5)/n),f=Math.PI*(1+Math.sqrt(5))*k;let x=Math.sin(t)*Math.cos(f),y=Math.cos(t),z=Math.sin(t)*Math.sin(f);x=x*.78+h*.26*(Math.abs(x)<.2?1.4:1);y*=.82;z*=1.0;P.push([x,y,z]);}
+  const E=[];P.forEach((a,i)=>{const d=P.map((b,j)=>[j,(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2]).filter(q=>q[0]!==i).sort((u,v)=>u[1]-v[1]).slice(0,3);d.forEach(([j])=>{if(!E.some(e=>(e[0]===i&&e[1]===j)||(e[0]===j&&e[1]===i)))E.push([i,j]);});});return {P,E};})();
+function aiBrain(sz){sz=sz||64;return `<canvas class="aib" width="${sz*2}" height="${sz*2}" style="width:${sz}px;height:${sz}px" aria-hidden="true" data-busy="${aiBusy?1:0}"></canvas>`;}
+let aiRun=false;
+function aiDraw(c,t,busy){const x=c.getContext('2d'),W=c.width,H=c.height,R=W*.34;x.clearRect(0,0,W,H);
+  const ay=t*.0006,ax=-.25+Math.sin(t*.0003)*.1,cy=Math.cos(ay),sy=Math.sin(ay),cx=Math.cos(ax),sx=Math.sin(ax);
+  const Q=AIB.P.map(([a,b,d])=>{let X=a*cy+d*sy,Z=-a*sy+d*cy,Y=b*cx-Z*sx;Z=b*sx+Z*cx;const k=1/(1.9-Z*.5);return [W/2+X*R*k*1.9,H/2+Y*R*k*1.9,Z,k];});
+  const ph=t*(busy?.0035:.0012);
+  x.lineWidth=1.2;AIB.E.forEach(([i,j],ei)=>{const a=Q[i],b=Q[j],al=.12+.38*((a[2]+b[2])/2+1)/2;x.strokeStyle=`rgba(60,210,203,${al})`;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();
+    const u=((ph+ei*.37)%1);if(busy||ei%9===0){const pu=busy?u:(u<.3?u/.3:2);if(pu<=1){x.fillStyle=`rgba(255,166,60,${.5+.5*al})`;x.beginPath();x.arc(a[0]+(b[0]-a[0])*pu,a[1]+(b[1]-a[1])*pu,2.3,0,7);x.fill();}}});
+  Q.forEach((q,i)=>{const gl=busy?.5+.5*Math.sin(ph*6+i):.6,r=(1.6+1.8*q[3]*.6)*(1+.5*gl*(busy?1:0));x.fillStyle=`rgba(${busy&&i%5===0?'255,190,90':'127,233,226'},${.35+.55*((q[2]+1)/2)})`;x.beginPath();x.arc(q[0],q[1],r*1.6,0,7);x.fill();});
+  const g=x.createRadialGradient(W/2,H/2,R*.2,W/2,H/2,R*1.7);g.addColorStop(0,'rgba(60,210,203,.12)');g.addColorStop(1,'rgba(60,210,203,0)');x.fillStyle=g;x.fillRect(0,0,W,H);}
+function aiLoop(){if(aiRun)return;aiRun=true;const step=t=>{const cs=document.querySelectorAll('canvas.aib');if(!cs.length){aiRun=false;return;}
+    if(!document.hidden)cs.forEach(c=>aiDraw(c,aiOn()?t:2500,aiOn()&&aiBusy));
+    if(aiOn())requestAnimationFrame(step);else aiRun=false;};requestAnimationFrame(step);}
 function aiSay(V,vd,o){const dS=(V.alt.sh[SIM_N-1].med-V.base.sh[SIM_N-1].med)*100,dP=V.alt.cum-V.base.cum,rk=V.alt.risk,bk=V.base.risk;
   const sh=Math.abs(dS)<.05?'점유율은 거의 그대로이고':`점유율은 ${Math.abs(dS).toFixed(1)}%p ${dS>0?'오르고':'내려가고'}`;
   const pf=Math.abs(dP)<5?'이익 변화는 미미하며':`4분기 누적 이익은 ${money(Math.abs(dP))} ${dP>0?'늘고':'줄고'}`;
@@ -1033,7 +1046,7 @@ let aiBusy=false,aiT=null;
 function aiType(){const el=document.getElementById('aisay');if(!el)return;const full=el.getAttribute('data-t')||'';if(!aiOn()){el.querySelector('.tx').textContent=full;return;}
   let i=0;const tx=el.querySelector('.tx');clearInterval(aiT);aiT=setInterval(()=>{if(!document.body.contains(el)){clearInterval(aiT);return;}i+=2;tx.textContent=full.slice(0,i);if(i>=full.length){clearInterval(aiT);const c=el.querySelector('.cur');if(c)c.remove();}},28);}
 function simDlg(){if(!prevSel||!S)return '';const [x,y]=prevSel.split(':').map(Number),ex=RECS[x],o=ex&&ex.opts[y];if(!o)return '';
-  if(aiBusy)return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg aid" style="max-width:560px;border-radius:16px 16px 0 0;max-height:92vh" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 분석</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div><div class="aiwait"><div class="aibrain" style="justify-content:center">${aiBrain()}</div><b role="status">AI 두뇌 분석 중…</b><div class="aiscan"><i></i></div><div class="muted" style="font-size:12px">거시 지표 · 경쟁사 · 사내 현황 · 국가 상황을 대조하고 있습니다</div></div></div></div>`;
+  if(aiBusy)return `<div class="ov" style="align-items:flex-end;padding:0"><div class="dlg aid" style="max-width:560px;border-radius:16px 16px 0 0;max-height:92vh" role="dialog" aria-modal="true" aria-label="제안 시뮬레이션"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 분석</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div><div class="aiwait"><div class="aibrain" style="justify-content:center">${aiBrain(176)}</div><b role="status">AI 두뇌 분석 중…</b><div class="aiscan"><i></i></div><div class="muted" style="font-size:12px">거시 지표 · 경쟁사 · 사내 현황 · 국가 상황을 대조하고 있습니다</div></div></div></div>`;
   if(!simCache||simCache.k!==prevSel)simCache={k:prevSel,v:simCompute(o)};const V=simCache.v,r=compute(S),vd=simVerdict(V);
   const done=S.rep||{},dis=done[ex.key]||(o.cost>0&&o.cost>S.cash);
   const kpi=(t,v,c)=>`<div style="flex:1;min-width:92px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px"><div class="muted" style="font-size:11px">${t}</div><div class="num ${c||''}" style="font-weight:700;font-size:15px">${v}</div></div>`;
@@ -1042,7 +1055,7 @@ function simDlg(){if(!prevSel||!S)return '';const [x,y]=prevSel.split(':').map(N
    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="tag">${ex.who} 제안 · AI 시뮬레이션</span><button class="btn" data-act="simx" aria-label="닫기">닫기 ✕</button></div>
    <h3 style="margin:8px 0 2px">${o.label}${o.cost?` <span class="num muted" style="font-weight:400">(${money(o.cost)})</span>`:''}</h3>
    <p style="margin:0 0 8px;font-size:13px">${o.text}</p>
-   <div class="aibrain">${aiBrain()}<div class="aisay" id="aisay" data-t="${aiSay(V,vd,o).replace(/"/g,'&quot;')}" aria-live="polite"><span class="who">AI 두뇌 · 분석 결과</span><span class="tx">${aiSay(V,vd,o)}</span><span class="cur"></span></div></div>
+   <div class="aibrain">${aiBrain(104)}<div class="aisay" id="aisay" data-t="${aiSay(V,vd,o).replace(/"/g,'&quot;')}" aria-live="polite"><span class="who">AI 두뇌 · 분석 결과</span><span class="tx">${aiSay(V,vd,o)}</span><span class="cur"></span></div></div>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">${kpi('점유율 (4분기 뒤)',(dS>=0?'+':'−')+Math.abs(dS).toFixed(1)+'%p',Math.abs(dS)<.05?'muted':dS>0?'good':'bad')}${kpi('누적 이익 차이',(V.alt.cum-V.base.cum>=0?'+':'−')+money(Math.abs(V.alt.cum-V.base.cum)),Math.abs(V.alt.cum-V.base.cum)<5?'muted':V.alt.cum>V.base.cum?'good':'bad')}${kpi('현금 위험',RISK_T[V.alt.risk]+(V.alt.risk!==V.base.risk?' (유지 시 '+RISK_T[V.base.risk]+')':''),RISK_C[V.alt.risk])}${kpi('목표 충족 시나리오',Math.round(V.alt.goal*100)+'%'+(V.alt.goal!==V.base.goal?' (유지 '+Math.round(V.base.goal*100)+'%)':''),V.alt.goal>V.base.goal?'good':V.alt.goal<V.base.goal?'bad':'')}</div>
    <div class="disc" style="margin:6px 0"><b class="${vd.cls}">종합: ${vd.tag}</b> · ${vd.txt}</div>
    ${chartLine('글로벌 점유율',v=>pct(v,1),V.base.sh,V.alt.sh,V.s0,{goal:GOAL_SHARE})}
@@ -1366,7 +1379,7 @@ document.addEventListener('click',e=>{
   else if(a==='fxtog'){try{localStorage.setItem(FX_KEY,fxOn()?'off':'on');}catch(e){}document.documentElement.classList.toggle('fxoff',!fxOn());if(S)render();else renderSetup();}
   else if(a==='mview'){mapView=k;render();}
   else if(a==='simopen'){prevSel=k;simCache=null;clearInterval(aiT);aiBusy=aiOn();render();const d=document.querySelector('.dlg[aria-label="제안 시뮬레이션"]');if(d)d.scrollTop=0;
-    if(aiBusy){sfx('report');const kk=k;setTimeout(()=>{aiBusy=false;if(prevSel===kk&&S){render();aiType();sfx('mile');}},1000);}}
+    aiLoop();if(aiBusy){sfx('report');const kk=k;setTimeout(()=>{aiBusy=false;if(prevSel===kk&&S){render();aiLoop();aiType();sfx('mile');}},1000);}}
   else if(a==='simx'){prevSel=null;simCache=null;aiBusy=false;clearInterval(aiT);render();}
   else if(a==='sheetx'){sheetC=null;render();}
   else if(a==='sheetmore'){sel=k;sheetC=null;tab='sales';render();const el=document.querySelector('.tabs');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}
